@@ -144,7 +144,7 @@ async function setup() {
     return e;
   });
   globalThis.document = document;
-  await import(`../../public/faultline/app.mjs?test=${Math.random()}`);
+  await import(`../app.mjs?test=${Math.random()}`);
   return { document, elements, faults };
 }
 

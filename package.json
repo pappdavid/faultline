@@ -1,0 +1,12 @@
+{
+  "name": "faultline",
+  "version": "1.0.0",
+  "description": "Executable browser model of retries and idempotency.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "start": "python3 -m http.server 4173"
+  }
+}

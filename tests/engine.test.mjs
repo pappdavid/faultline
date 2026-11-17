@@ -8,7 +8,7 @@ import {
   probeConflict,
   assertions,
   receipt
-} from '../../public/faultline/engine.mjs';
+} from '../engine.mjs';
 test('lost response leaves committed effect and uncertain client', () => {
   const initial = createRun();
   const run = sendFirst(initial);
