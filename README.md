@@ -4,7 +4,7 @@
 
 **[Open the live study](https://davidpapp.dev/faultline/index.html)**
 
-![Faultline: a booking request whose response is lost after the commit](docs/screenshot.png)
+![The Faultline booking workbench before a run](docs/screenshot.png)
 
 ## What it shows
 
