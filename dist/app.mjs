@@ -57,8 +57,12 @@ function render(message = '') {
   const fixed = adapter === 'fixed';
   const webhook = scenario === 'webhook';
   const fixture = fixtures[scenario];
+  const count = state.visits.length;
+  const effectLabel = webhook
+    ? count === 1 ? 'event application' : 'event applications'
+    : count === 1 ? 'visit committed' : 'visits committed';
   $('#workbench-title').textContent = webhook ? 'Webhook workbench' : 'Booking workbench';
-  $('#effect-label').textContent = webhook ? 'event applications' : 'visits committed';
+  $('#effect-label').textContent = effectLabel;
   $('#intent-label').textContent = webhook ? 'One intended event' : 'One intended booking';
   $('#fixture-key').textContent = operationId;
   $('#fixture-service').textContent = fixture.service;
@@ -256,7 +260,7 @@ function render(message = '') {
                 : 'The client cannot infer receiver state from a timeout.'
               : fixed
                 ? baseline
-                  ? `Baseline: ${baseline.visits.length} visits / ${baseline.attempts} attempts. Fixed: ${state.visits.length} visits / ${state.attempts} attempts. Independent runs.`
+                  ? `Baseline: ${baseline.visits.length} committed / ${baseline.attempts} attempts. Fixed: ${count} committed / ${state.attempts} attempts. Independent runs.`
                   : 'Inspect the contract below.'
                 : fault === 'none'
                   ? 'Fresh receiver state. Same control and number of extra requests.'
@@ -328,7 +332,7 @@ function render(message = '') {
     message || (state.conflict ? $('#probe-result').textContent : '') ||
       (!started
         ? 'Experiment reset.'
-        : `${fixed ? 'Fixed receiver' : 'Baseline'}: ${state.visits.length} ${webhook ? 'event applications' : 'visits committed'}. Completion ${checks.completion ? 'passes' : 'fails'}. Uniqueness ${checks.uniqueness ? 'passes' : 'fails'}.`)
+        : `${fixed ? 'Fixed receiver' : 'Baseline'}: ${count} ${effectLabel}. Completion ${checks.completion ? 'passes' : 'fails'}. Uniqueness ${checks.uniqueness ? 'passes' : 'fails'}.`)
   );
 }
 $('#primary').addEventListener('click', () => {

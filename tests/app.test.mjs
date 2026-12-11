@@ -203,6 +203,7 @@ test('attempts and receipts show compared fingerprints and conflict assertion', 
   primary.click(); primary.click(); primary.click();
   assert.match(elements.get('#trace').textContent, /Operation key: WORK-619.*Payload fingerprint:/);
   assert.match(elements.get('#receipts').textContent, /WORK-619.*Fingerprint:/);
+  assert.equal(elements.get('#effect-label').textContent, 'visit committed');
   const value = elements.get('#probe-value');
   assert.equal(elements.get('#probe-setting').hidden, false);
   value.value = '09:30–10:00';
@@ -258,7 +259,7 @@ test('webhook scenario displays duplicate delivery and fixed replay', async () =
   assert.match(elements.get('#receipts').textContent, /EVT-619/);
   assert.equal(elements.get('#key-label').textContent, 'Event ID');
   assert.match(elements.get('#trace').textContent, /Event ID \(operation key\): EVT-619/);
-  assert.match(elements.get('#announcement').textContent, /1 event applications/);
+  assert.match(elements.get('#announcement').textContent, /1 event application\./);
   elements.get('#probe').click();
   assert.equal(elements.get('#conflictRejected').textContent, 'PASS');
   assert.match(elements.get('#probe-result').textContent, /Original event application preserved/);
