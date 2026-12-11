@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-// A small DOM harness for the standalone module. Browser QA additionally checks
-// actual focus behavior and the accessibility tree.
+// A small DOM harness for the standalone module.
 async function setup() {
   const elements = new Map();
+  const downloads = [];
   const document = {
     activeElement: null,
     createElement: (tag) => new Element(tag),
@@ -99,6 +99,7 @@ async function setup() {
     }
     click() {
       if (this.disabled || this.hidden) return;
+      if (this.tagName === 'A') downloads.push({ name: this.download, url: this.href });
       this.focus();
       this.listeners.click?.();
     }
@@ -153,7 +154,7 @@ async function setup() {
   });
   globalThis.document = document;
   await import(`../app.mjs?test=${Math.random()}`);
-  return { document, elements, faults };
+  return { document, elements, faults, downloads };
 }
 
 test('no-fault guidance accurately describes the control before and after send', async () => {
@@ -212,6 +213,28 @@ test('attempts and receipts show compared fingerprints and conflict assertion', 
   elements.get('#probe').click();
   assert.match(elements.get('#trace').textContent, /Stored fingerprint:.*09:30.*Incoming fingerprint:.*15:30/);
   assert.equal(elements.get('#conflictRejected').textContent, 'PASS');
+});
+
+test('evidence download contains the visible replay, baseline and assertions', async () => {
+  const { elements, downloads } = await setup();
+  const download = elements.get('#export');
+  assert.equal(download.disabled, true);
+  const primary = elements.get('#primary');
+  primary.click();
+  primary.click();
+  primary.click();
+  elements.get('#probe').click();
+  download.click();
+  const [file] = downloads;
+  assert.equal(file.name, 'faultline-evidence.json');
+  const evidence = await fetch(file.url).then((response) => response.json());
+  assert.equal(evidence.baseline.visits.length, 2);
+  assert.equal(evidence.baseline.assertions.uniqueness, false);
+  assert.equal(evidence.current.trace.at(-1).status, 409);
+  assert.equal(evidence.current.receipts['WORK-318'].id, evidence.current.observedId);
+  assert.equal(evidence.current.assertions.conflictRejected, true);
+  elements.get('#reset').click();
+  assert.equal(download.disabled, true);
 });
 
 
