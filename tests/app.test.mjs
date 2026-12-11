@@ -157,14 +157,20 @@ async function setup() {
   return { document, elements, faults, downloads };
 }
 
-test('no-fault guidance accurately describes the control before and after send', async () => {
+test('no-fault send confirms the first visit and resending creates a duplicate', async () => {
   const { elements, faults } = await setup();
   faults[2].click();
   assert.doesNotMatch(elements.get('#trace').textContent, /lose its response/i);
   assert.doesNotMatch(elements.get('#guidance').textContent, /uncertainty/i);
-  elements.get('#primary').click();
+  const primary = elements.get('#primary');
+  primary.click();
+  assert.equal(elements.get('#visits').children.length, 1);
+  assert.equal(elements.get('#completion').textContent, 'PASS');
   assert.doesNotMatch(elements.get('#guidance').textContent, /timeout/i);
   assert.match(elements.get('#guidance').textContent, /confirm|arriv/i);
+  primary.click();
+  assert.equal(elements.get('#visits').children.length, 2);
+  assert.equal(elements.get('#uniqueness').textContent, 'FAIL');
 });
 
 test('fixed replay and conflict keep focus usable and announce the conflict', async () => {
@@ -182,15 +188,23 @@ test('fixed replay and conflict keep focus usable and announce the conflict', as
   );
 });
 
-test('empty-state diagram matches each fault position', async () => {
-  const { document, faults } = await setup();
-  const flow = () =>
-    document.querySelector('#trace .empty-state .mini-flow').textContent;
-  assert.match(flow(), /Request.*→.*Commit.*×.*Response/);
+test('fault controls move the break in the diagram and reset the run', async () => {
+  const { document, elements, faults } = await setup();
+  const flow = () => document.querySelector('#trace .empty-state .mini-flow').children;
+  assert.equal(flow().findIndex((step) => step.className === 'broken'), 3);
+  const primary = elements.get('#primary');
+  primary.click();
+  assert.equal(elements.get('#visits').children.length, 1);
   faults[1].click();
-  assert.match(flow(), /Request.*×.*Receiver/);
+  assert.equal(flow().findIndex((step) => step.className === 'broken'), 1);
+  assert.equal(elements.get('#export').disabled, true);
+  primary.click();
+  assert.equal(elements.get('#visits').children.length, 0);
+  primary.click();
+  assert.equal(elements.get('#visits').children.length, 1);
   faults[2].click();
-  assert.match(flow(), /Request.*→.*Commit.*→.*Response/);
+  assert.equal(flow().length, 5);
+  assert.equal(flow().some((step) => step.className === 'broken'), false);
 });
 
 
@@ -223,17 +237,38 @@ test('evidence download contains the visible replay, baseline and assertions', a
   const primary = elements.get('#primary');
   primary.click();
   primary.click();
+  download.click();
   primary.click();
+  elements.get('#retry-more').click();
   elements.get('#probe').click();
   download.click();
-  const [file] = downloads;
-  assert.equal(file.name, 'faultline-evidence.json');
-  const evidence = await fetch(file.url).then((response) => response.json());
-  assert.equal(evidence.baseline.visits.length, 2);
-  assert.equal(evidence.baseline.assertions.uniqueness, false);
-  assert.equal(evidence.current.trace.at(-1).status, 409);
-  assert.equal(evidence.current.receipts['WORK-318'].id, evidence.current.observedId);
-  assert.equal(evidence.current.assertions.conflictRejected, true);
+  assert.equal(downloads.length, 2);
+  const [initial, evidence] = await Promise.all(downloads.map(async ({ name, url }) => {
+    assert.equal(name, 'faultline-evidence.json');
+    const response = await fetch(url);
+    assert.equal(response.headers.get('content-type'), 'application/json');
+    return response.json();
+  }));
+  assert.equal(initial.baseline, null);
+  assert.equal(initial.current.visits.length, 2);
+  assert.equal(initial.current.assertions.uniqueness, false);
+  assert.deepEqual(evidence.baseline, initial.current);
+  const { current } = evidence;
+  const stored = current.receipts['WORK-318'];
+  assert.equal(current.visits.length, 1);
+  assert.equal(stored.id, current.observedId);
+  const requests = current.trace.filter(({ kind }) => kind === 'request');
+  assert.equal(requests.length, 4);
+  for (const request of requests.slice(0, -1)) {
+    assert.equal(request.key, 'WORK-318');
+    assert.equal(request.fingerprint, stored.fingerprint);
+  }
+  const refusal = current.trace.at(-1);
+  assert.equal(refusal.status, 409);
+  assert.equal(refusal.storedFingerprint, stored.fingerprint);
+  assert.equal(refusal.fingerprint, requests.at(-1).fingerprint);
+  assert.notEqual(refusal.fingerprint, stored.fingerprint);
+  assert.equal(current.assertions.conflictRejected, true);
   elements.get('#reset').click();
   assert.equal(download.disabled, true);
 });
