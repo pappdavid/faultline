@@ -19,10 +19,11 @@ Select **Webhook delivery** to model an event whose acknowledgement is lost. Set
 
 ## Run it
 
-No build step and no dependencies.
+Build the static demo into `dist/` and serve it locally.
 
 ```bash
-python3 -m http.server 4173
+npm run build
+npm start -- --directory dist
 ```
 
 Then open `http://localhost:4173/index.html`.
@@ -42,6 +43,7 @@ Tests cover the engine's state transitions and the page wiring, using Node's bui
 | `engine.mjs` | The model: sender, faulty transport, naive and idempotent receivers, assertions. No DOM. |
 | `app.mjs` | Binds the engine to the page. |
 | `index.html`, `style.css` | The study itself. |
+| `dist/` | The built static demo. |
 | `tests/` | Engine and page tests. |
 
 ## Model state

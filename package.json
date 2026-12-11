@@ -6,6 +6,7 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
+    "build": "node --check engine.mjs && node --check app.mjs && mkdir -p dist && cp engine.mjs app.mjs index.html style.css dist/",
     "test": "node --test tests/*.test.mjs",
     "start": "python3 -m http.server 4173"
   }
