@@ -117,6 +117,7 @@ async function setup() {
     'visits',
     'receipts',
     'conflict-assertion',
+    'conflict-label',
     'conflictRejected',
     'completion',
     'uniqueness',
@@ -238,6 +239,7 @@ test('webhook scenario displays duplicate delivery and fixed replay', async () =
   elements.get('#probe').click();
   assert.equal(elements.get('#conflictRejected').textContent, 'PASS');
   assert.match(elements.get('#probe-result').textContent, /Original event application preserved/);
+  assert.match(elements.get('#conflict-label').textContent, /original acknowledgement and event application preserved/i);
   assert.match(elements.get('#announcement').textContent, /Original event application preserved/);
   scenario.value = 'booking'; scenario.listeners.change();
   assert.equal(elements.get('#key-label').textContent, 'Operation');
@@ -260,7 +262,10 @@ test('webhook guidance describes each fault and changed event IDs', async () => 
   elements.get('#stable-key').checked = false;
   elements.get('#stable-key').listeners.change();
   const primary = elements.get('#primary');
-  primary.click(); primary.click(); primary.click();
+  primary.click();
+  assert.match(primary.textContent, /Deliver again/);
+  assert.match(elements.get('#guidance').textContent, /Deliver again/);
+  primary.click(); primary.click();
   assert.equal(elements.get('#uniqueness').textContent, 'FAIL');
   assert.match(elements.get('#guidance').textContent, /changed event ID prevents deduplication/);
   assert.doesNotMatch(elements.get('#state-callout').textContent, /without an acknowledgement|visit/i);

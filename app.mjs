@@ -72,6 +72,9 @@ function render(message = '') {
   $('#visits').setAttribute('aria-label', webhook ? 'Event application records' : 'Committed visit records');
   $('#completion-label').textContent = webhook ? 'Sender received acknowledgement' : 'Client has a confirmed visit';
   $('#uniqueness-label').textContent = webhook ? 'Event applied exactly once' : 'Exactly one visit exists';
+  $('#conflict-label').textContent = webhook
+    ? 'Changed payload refused, original acknowledgement and event application preserved'
+    : 'Changed payload refused, original receipt and visit preserved';
   const started = state.phase !== 'ready';
   const retried = state.phase === 'retried';
   const checks = assertions(state);
@@ -286,23 +289,29 @@ function render(message = '') {
     callout.textContent = state.visits.length > 1
       ? fixed
         ? 'Different event IDs. The receiver applies each as a new event.'
-        : 'Duplicate event application. The receiver applied the same event on each delivery.'
+        : 'Duplicate event application. The receiver applied the event on multiple deliveries.'
       : !state.observedId && state.visits.length
         ? 'Event applied. Acknowledgement missing.'
         : state.visits.length
-          ? 'One event application. The sender received an acknowledgement.'
+          ? fixed
+            ? 'One event application. The sender received the original acknowledgement.'
+            : 'One event application. The sender received an acknowledgement.'
           : 'The delivery did not reach the receiver.';
     $('#guidance').replaceChildren(
       node('span', 'step-circle', !retried ? '2' : '3'),
       node('span', '', !retried
-        ? 'Retry the delivery and inspect the event applications.'
+        ? fault === 'none'
+          ? 'Deliver again and inspect the event applications.'
+          : 'Retry the delivery and inspect the event applications.'
         : fixed
           ? checks.uniqueness
             ? 'The recorded event ID returns the original acknowledgement.'
             : 'A changed event ID prevents deduplication.'
           : 'Replay the same deliveries with event ID deduplication.')
     );
-    if (!retried) primary.textContent = `Retry ${state.config.retries === 1 ? 'delivery' : `delivery ${state.config.retries} times`} →`;
+    if (!retried) primary.textContent = fault === 'none'
+      ? `Deliver again${state.config.retries > 1 ? ` ${state.config.retries} times` : ''} →`
+      : `Retry delivery${state.config.retries > 1 ? ` ${state.config.retries} times` : ''} →`;
   }
   $('#export').disabled = !started;
   $('#retry-more').hidden = !retried;
