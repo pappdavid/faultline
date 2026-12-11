@@ -580,6 +580,7 @@ h1 span {
 .visit-record strong {
   font-weight: 500;
   color: #594468;
+  white-space: nowrap;
 }
 .visit-record span {
   overflow-wrap: anywhere;
