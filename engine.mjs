@@ -40,13 +40,16 @@ function event(run, kind, title, detail) {
     detail
   });
 }
-function receive(run, key, payload) {
-  const fingerprint = JSON.stringify([
+function fingerprintOf(payload) {
+  return JSON.stringify([
     payload.operation,
     payload.service,
     payload.slot,
     payload.location
   ]);
+}
+function receive(run, key, payload) {
+  const fingerprint = fingerprintOf(payload);
   const receipt = run.receipts[key];
   if (run.config.adapter === 'fixed' && receipt) {
     if (receipt.fingerprint !== fingerprint) {
@@ -54,7 +57,7 @@ function receive(run, key, payload) {
         run,
         'conflict',
         '409 · Key reused with a different payload',
-        'Receiver rejects the mutation. No extra visit is created.'
+        `Stored fingerprint: ${receipt.fingerprint}. Incoming fingerprint: ${fingerprint}. Receiver rejects the mutation.`
       );
       return { status: 409 };
     }
@@ -90,7 +93,7 @@ function attempt(run, payload = BOOKING, drop = false) {
     run,
     'request',
     `POST /visits · attempt ${run.attempts}`,
-    `Idempotency-Key: ${key}`
+    `Operation key: ${key}. Payload fingerprint: ${fingerprintOf(payload)}${drop && run.config.fault === 'before' ? ' (request did not reach the receiver)' : ''}`
   );
   if (drop && run.config.fault === 'before') {
     event(
@@ -161,7 +164,8 @@ export function assertions(run) {
     completion:
       !!run.observedId && run.visits.some((v) => v.id === run.observedId),
     uniqueness:
-      run.visits.filter((v) => v.operation === BOOKING.operation).length === 1
+      run.visits.filter((v) => v.operation === BOOKING.operation).length === 1,
+    ...(run.conflict ? { conflictRejected: run.trace.some((e) => e.kind === 'conflict') && run.visits.length === 1 } : {})
   };
 }
 export function receipt(run) {

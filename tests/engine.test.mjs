@@ -62,7 +62,11 @@ test('payload conflict rejects mutation without creating an effect', () => {
   assert.equal(probed.visits.length, 1);
   assert.deepEqual(probed.visits, fixed.visits);
   assert.equal(probed.trace.at(-1).kind, 'conflict');
-  assert.deepEqual(assertions(probed), { completion: true, uniqueness: true });
+  assert.deepEqual(assertions(probed), { completion: true, uniqueness: true, conflictRejected: true });
+  const requests = probed.trace.filter((e) => e.kind === 'request');
+  assert.match(requests.at(-1).detail, /Operation key: WORK-318.*11:00/);
+  assert.match(probed.trace.at(-1).detail, /Stored fingerprint:.*09:30.*Incoming fingerprint:.*11:00/);
+  assert.equal(receipt(probed).assertions.conflictRejected, true);
 });
 test('reset and independent runs share no mutable state', () => {
   const a = retry(sendFirst(createRun()));

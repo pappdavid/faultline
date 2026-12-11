@@ -13,7 +13,7 @@
 - **An idempotent receiver absorbs the retry.** It stores the operation key and a fingerprint of the payload together with the result. The same key and body return the stored result; the same key with a changed body is rejected with 409.
 - **An unstable key defeats it.** If the client generates a new key per attempt, deduplication cannot work, and the model shows that too.
 
-Events, receipts and assertions on the page come from the engine, not from scripted text. You can export a run as JSON.
+Each attempt shows its operation key and payload fingerprint. Stored receipts show the fingerprint used for comparison; the changed-payload action shows the refused comparison and its assertion. Events, receipts and assertions on the page come from the engine. You can export a run as JSON.
 
 ## Run it
 

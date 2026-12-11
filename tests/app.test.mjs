@@ -112,6 +112,9 @@ async function setup() {
     'visit-count',
     'state-callout',
     'visits',
+    'receipts',
+    'conflict-assertion',
+    'conflictRejected',
     'completion',
     'uniqueness',
     'primary',
@@ -182,4 +185,16 @@ test('empty-state diagram matches each fault position', async () => {
   assert.match(flow(), /Request.*×.*Receiver/);
   faults[2].click();
   assert.match(flow(), /Request.*→.*Commit.*→.*Response/);
+});
+
+
+test('attempts and receipts show compared fingerprints and conflict assertion', async () => {
+  const { elements } = await setup();
+  const primary = elements.get('#primary');
+  primary.click(); primary.click(); primary.click();
+  assert.match(elements.get('#trace').textContent, /Operation key: WORK-318.*Payload fingerprint:/);
+  assert.match(elements.get('#receipts').textContent, /WORK-318.*Fingerprint:/);
+  elements.get('#probe').click();
+  assert.match(elements.get('#trace').textContent, /Stored fingerprint:.*Incoming fingerprint:/);
+  assert.equal(elements.get('#conflictRejected').textContent, 'PASS');
 });

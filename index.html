@@ -171,11 +171,15 @@
               class="visits"
               aria-label="Committed visit records"
             ></div>
+            <div id="receipts" aria-label="Stored receipts"></div>
             <div class="checks">
               <h3>Assertions against receiver state</h3>
               <div>
                 <span>Client has a confirmed visit</span
                 ><strong id="completion" class="pending">NOT RUN</strong>
+              </div>
+              <div id="conflict-assertion" hidden>
+                <span>Changed payload rejected</span><strong id="conflictRejected" class="pending">NOT RUN</strong>
               </div>
               <div>
                 <span>Exactly one visit exists</span

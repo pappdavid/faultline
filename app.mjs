@@ -152,6 +152,10 @@ function render(message = '') {
       return row;
     })
   );
+  $('#receipts').replaceChildren(...Object.entries(state.receipts).map(([key, value]) =>
+    node('p', 'visit-record', `Receipt · ${key} · ${value.id} · Fingerprint: ${value.fingerprint}`)
+  ));
+  $('#conflict-assertion').hidden = !state.conflict;
   for (const [key, pass] of Object.entries(checks)) {
     const el = $(`#${key}`);
     el.textContent = !started ? 'NOT RUN' : pass ? 'PASS' : 'FAIL';
