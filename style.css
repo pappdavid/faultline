@@ -457,6 +457,7 @@ h1 span {
   line-height: 1.6;
   margin: 5px 0 0;
   max-width: 380px;
+  overflow-wrap: anywhere;
 }
 .event.drop {
   background: #f8f4ff;
@@ -582,6 +583,10 @@ h1 span {
 .visit-record span {
   overflow-wrap: anywhere;
   text-align: right;
+}
+#receipts .visit-record {
+  display: block;
+  overflow-wrap: anywhere;
 }
 .checks {
   margin-top: 23px;

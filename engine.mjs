@@ -35,13 +35,14 @@ export function createRun({
     conflict: false
   };
 }
-function event(run, kind, title, detail) {
+function event(run, kind, title, detail, fields) {
   run.trace.push({
     sequence: run.trace.length + 1,
     attempt: run.attempts,
     kind,
     title,
-    detail
+    detail,
+    ...fields
   });
 }
 function fingerprintOf(payload) {
@@ -52,8 +53,7 @@ function fingerprintOf(payload) {
     payload.location
   ]);
 }
-function receive(run, key, payload) {
-  const fingerprint = fingerprintOf(payload);
+function receive(run, key, payload, fingerprint) {
   const receipt = run.receipts[key];
   if (run.config.adapter === 'fixed' && receipt) {
     if (receipt.fingerprint !== fingerprint) {
@@ -61,7 +61,8 @@ function receive(run, key, payload) {
         run,
         'conflict',
         '409 · Key reused with a different payload',
-        `Stored fingerprint: ${receipt.fingerprint}. Incoming fingerprint: ${fingerprint}. Receiver rejects the mutation.`
+        `Stored fingerprint: ${receipt.fingerprint}. Incoming fingerprint: ${fingerprint}. Receiver rejects the mutation.`,
+        { status: 409, key, fingerprint, storedFingerprint: receipt.fingerprint }
       );
       return { status: 409 };
     }
@@ -69,7 +70,8 @@ function receive(run, key, payload) {
       run,
       'replay',
       `Replay stored result · ${receipt.id}`,
-      run.config.scenario === 'webhook' ? 'Same event ID and payload. Return the original acknowledgement without applying the event again.' : 'Same key + same payload. Return the original visit without another effect.'
+      run.config.scenario === 'webhook' ? 'Same event ID and payload. Return the original acknowledgement without applying the event again.' : 'Same key + same payload. Return the original visit without another effect.',
+      { key, fingerprint, storedFingerprint: receipt.fingerprint }
     );
     return { status: 200, id: receipt.id };
   }
@@ -95,13 +97,19 @@ function attempt(run, payload = payloadFor(run), drop = false) {
     run.config.stableKey || run.attempts === 1
       ? payloadFor(run).operation
       : `${payloadFor(run).operation}-retry-${run.attempts}`;
+  const fingerprint = fingerprintOf(payload);
+  const reachedReceiver = !(drop && run.config.fault === 'before');
   event(
     run,
     'request',
     `${run.config.scenario === 'webhook' ? 'Webhook delivery' : 'POST /visits'} · attempt ${run.attempts}`,
-    `Operation key: ${key}. Payload fingerprint: ${fingerprintOf(payload)}${drop && run.config.fault === 'before' ? ' (request did not reach the receiver)' : ''}`
+    `Operation key: ${key}. Payload fingerprint: ${fingerprint}${
+      !reachedReceiver ? ' (request did not reach the receiver)' :
+      run.config.adapter === 'baseline' ? ' (baseline does not compare fingerprints)' : ''
+    }`,
+    { key, fingerprint, reachedReceiver }
   );
-  if (drop && run.config.fault === 'before') {
+  if (!reachedReceiver) {
     event(
       run,
       'drop',
@@ -110,7 +118,7 @@ function attempt(run, payload = payloadFor(run), drop = false) {
     );
     return;
   }
-  const result = receive(run, key, payload);
+  const result = receive(run, key, payload, fingerprint);
   if (result.status === 409) {
     run.conflict = true;
     return;
@@ -166,13 +174,27 @@ export function probeConflict(state) {
   return run;
 }
 export function assertions(run) {
-  return {
+  const checks = {
     completion:
       !!run.observedId && run.visits.some((v) => v.id === run.observedId),
     uniqueness:
-      run.visits.filter((v) => v.operation === payloadFor(run).operation).length === 1,
-    ...(run.conflict ? { conflictRejected: run.trace.some((e) => e.kind === 'conflict') && run.visits.length === 1 } : {})
+      run.visits.filter((v) => v.operation === payloadFor(run).operation).length === 1
   };
+  if (run.conflict) {
+    const refusal = run.trace.find((e) => e.kind === 'conflict');
+    const stored = run.receipts[refusal.key];
+    checks.conflictRejected =
+      refusal.status === 409 &&
+      refusal.fingerprint !== refusal.storedFingerprint &&
+      stored?.fingerprint === refusal.storedFingerprint &&
+      checks.uniqueness &&
+      run.visits.some(
+        (v) => v.key === refusal.key && v.id === stored.id &&
+          fingerprintOf(v) === stored.fingerprint
+      ) &&
+      !run.trace.some((e) => e.attempt === refusal.attempt && e.kind === 'commit');
+  }
+  return checks;
 }
 export function receipt(run) {
   return {

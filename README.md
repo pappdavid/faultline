@@ -13,7 +13,7 @@
 - **An idempotent receiver absorbs the retry.** It stores the operation key and a fingerprint of the payload together with the result. The same key and body return the stored result; the same key with a changed body is rejected with 409.
 - **An unstable key defeats it.** If the client generates a new key per attempt, deduplication cannot work, and the model shows that too.
 
-Each attempt shows its operation key and payload fingerprint. Stored receipts show the fingerprint used for comparison; the changed-payload action shows the refused comparison and its assertion. Events, receipts and assertions on the page come from the engine. You can export a run as JSON.
+Each booking attempt shows its operation key and payload fingerprint. After the fixed replay, select **Test a changed payload** to see a 409 with the stored and incoming fingerprints and check that the original receipt and visit are preserved. **Evidence JSON** downloads the events, receipts and assertions, including the values used in the comparison.
 
 Select **Webhook delivery** to model an event whose acknowledgement is lost. The sender retries, the baseline receiver applies the event twice, and the fixed receiver records the event ID and returns its receipt. The trace and JSON export include both runs.
 

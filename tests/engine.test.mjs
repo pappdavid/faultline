@@ -68,6 +68,30 @@ test('payload conflict rejects mutation without creating an effect', () => {
   assert.match(probed.trace.at(-1).detail, /Stored fingerprint:.*09:30.*Incoming fingerprint:.*11:00/);
   assert.equal(receipt(probed).assertions.conflictRejected, true);
 });
+test('downloaded attempts identify the exact fingerprints compared by the receiver', () => {
+  const baseline = retry(sendFirst(createRun()));
+  const fixed = replayFixed(baseline);
+  const evidence = JSON.parse(JSON.stringify(receipt(probeConflict(fixed))));
+  const attempts = evidence.trace.filter((e) => e.kind === 'request');
+  const original = fixed.receipts['WORK-318'].fingerprint;
+  assert.deepEqual(attempts.map((e) => e.key), ['WORK-318', 'WORK-318', 'WORK-318']);
+  assert.deepEqual(attempts.slice(0, 2).map((e) => e.fingerprint), [original, original]);
+  const refusal = evidence.trace.at(-1);
+  assert.notEqual(attempts[2].fingerprint, original);
+  assert.equal(refusal.status, 409);
+  assert.equal(refusal.fingerprint, attempts[2].fingerprint);
+  assert.equal(refusal.storedFingerprint, original);
+  assert.deepEqual(evidence.receipts, fixed.receipts);
+  assert.equal(evidence.assertions.conflictRejected, true);
+
+  evidence.visits[0].slot = '11:00–11:30';
+  assert.equal(assertions(evidence).conflictRejected, false);
+
+  const lost = sendFirst(createRun({ fault: 'before' })).trace[0];
+  assert.equal(lost.fingerprint, original);
+  assert.equal(lost.reachedReceiver, false);
+});
+
 test('reset and independent runs share no mutable state', () => {
   const a = retry(sendFirst(createRun()));
   const b = createRun();
