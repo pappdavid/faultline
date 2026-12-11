@@ -793,20 +793,20 @@ h1 span {
   color: #6c5f7a;
   margin: 0;
 }
-.disclosure {
+.model-state {
   border-top: 1px solid var(--border);
   padding: 25px 0 35px;
   display: grid;
   grid-template-columns: 1fr 1.6fr 1.6fr;
   gap: 30px;
 }
-.disclosure strong {
+.model-state strong {
   font-size: 11px;
   color: #6b5f74;
   line-height: 1.6;
   font-weight: 500;
 }
-.disclosure p {
+.model-state p {
   font-size: 10px;
   line-height: 1.8;
   color: #68616f;
@@ -1070,15 +1070,15 @@ footer a {
   .contract-warning {
     font-size: 10px;
   }
-  .disclosure {
+  .model-state {
     grid-template-columns: 1fr;
     gap: 14px;
     padding: 25px 3px;
   }
-  .disclosure strong {
+  .model-state strong {
     font-size: 12px;
   }
-  .disclosure p {
+  .model-state p {
     font-size: 11px;
   }
   footer {

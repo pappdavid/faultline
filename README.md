@@ -2,7 +2,7 @@
 
 Faultline is a browser model of booking and webhook retries. Lose a request before the commit or a response after it, watch a naive retry create a duplicate, then replay the same failure against an idempotent receiver.
 
-**[Open the live study](https://davidpapp.dev/faultline/index.html)**
+**[Open the demo](https://davidpapp.dev/faultline/index.html)**
 
 ![The Faultline booking workbench before a run](docs/screenshot.png)
 
@@ -13,9 +13,9 @@ Faultline is a browser model of booking and webhook retries. Lose a request befo
 - **An idempotent receiver absorbs the retry.** It stores the operation key and a fingerprint of the payload together with the result. The same key and body return the stored result; the same key with a changed body is rejected with 409.
 - **An unstable key defeats it.** If the client generates a new key per attempt, deduplication cannot work, and the model shows that too.
 
-Each booking attempt shows its operation key and payload fingerprint. Set the **Operation key** before sending. After the fixed replay, enter a **New time window** and select **Test a changed payload** to see a 409 with the stored and incoming fingerprints and check that the original receipt and visit are preserved. **Evidence JSON** downloads the events, receipts and assertions, including the values used in the comparison.
+Each booking attempt shows its operation key and payload fingerprint. Set the **Operation key** before sending. After the fixed replay, enter a **New time window** and select **Test a changed payload**. The receiver returns a 409 with the stored and incoming fingerprints and preserves the original receipt and visit. **Evidence JSON** downloads the events, receipts and assertions.
 
-Select **Webhook delivery** to model an event whose acknowledgement is lost. Set the **Event ID** before sending. The sender retries, the baseline receiver applies the event twice, and the fixed receiver records the event ID and returns its receipt. The same ID with a **New event type** returns 409. The trace and JSON export include both runs.
+Select **Webhook delivery** to simulate a missing acknowledgement. Set the **Event ID** before sending. The baseline receiver applies the event on each delivery. The fixed receiver records the event ID and returns the original receipt on retry. The same ID with a **New event type** returns 409. The JSON export includes the traces from both runs after replay.
 
 ## Run it
 

@@ -276,22 +276,21 @@
           </p>
         </div>
       </section>
-      <section class="disclosure" aria-label="Model state">
+      <section class="model-state" aria-label="Model state">
         <strong>Browser execution</strong>
         <p>
-          The state machine, retries, deduplication, assertions, and
-          downloadable traces run in your browser with a fictional booking or
-          webhook event.
+          The browser runs each attempt and records its events. Evidence JSON
+          saves the trace, receipts and assertion results.
         </p>
         <p>
-          The fixed receiver commits the effect and receipt together. It keeps
-          the receipts in memory until the experiment resets.
+          The fixed receiver commits the effect and receipt together. Reset
+          experiment clears the trace and receiver state.
         </p>
       </section>
     </main>
     <footer>
       <span
-        >Faultline / An engineering showcase by <a href="https://davidpapp.dev/">David Papp</a></span
+        >Faultline by <a href="https://davidpapp.dev/">David Papp</a></span
       >
     </footer>
   </body>
