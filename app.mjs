@@ -1,4 +1,8 @@
 import {
+  BOOKING,
+  WEBHOOK,
+  changedField,
+  changedValue,
   createRun,
   sendFirst,
   retry,
@@ -11,12 +15,20 @@ const $ = (selector) => document.querySelector(selector);
 let state = createRun();
 let baseline = null;
 const emptyState = $('#trace .empty-state').cloneNode(true);
+const fixtures = { booking: BOOKING, webhook: WEBHOOK };
 const config = () => ({
   scenario: $('#scenario').value,
+  operationId: $('#operation-id').value.trim() || fixtures[$('#scenario').value].operation,
   fault: $('[data-fault][aria-pressed="true"]').dataset.fault,
   stableKey: $('#stable-key').checked,
   retries: Number($('#retries').value)
 });
+const probeValue = $('#probe-value');
+function updateProbeButton() {
+  const { scenario } = state.config;
+  const replacement = probeValue.value.trim();
+  $('#probe').disabled = state.conflict || !replacement || replacement === fixtures[scenario][changedField(scenario)];
+}
 const faultDescriptions = {
   after:
     'The service commits a visit, then the response is dropped. The client sees a timeout.',
@@ -26,6 +38,8 @@ const faultDescriptions = {
 };
 function reset() {
   state = createRun(config());
+  $('#operation-id').value = state.config.operationId;
+  probeValue.value = changedValue(state.config.scenario);
   baseline = null;
   render();
 }
@@ -39,15 +53,18 @@ function announce(text) {
   $('#announcement').textContent = text;
 }
 function render(message = '') {
-  const { adapter, fault, stableKey } = state.config;
+  const { adapter, fault, stableKey, scenario, operationId } = state.config;
   const fixed = adapter === 'fixed';
-  const webhook = state.config.scenario === 'webhook';
+  const webhook = scenario === 'webhook';
+  const fixture = fixtures[scenario];
   $('#workbench-title').textContent = webhook ? 'Webhook workbench' : 'Booking workbench';
   $('#effect-label').textContent = webhook ? 'event applications' : 'visits committed';
   $('#intent-label').textContent = webhook ? 'One intended event' : 'One intended booking';
-  $('#fixture-key').textContent = webhook ? 'EVT-482' : 'WORK-318';
-  $('#fixture-service').textContent = webhook ? 'invoice.paid' : 'Boiler inspection';
-  $('#fixture-slot').textContent = webhook ? '2026-12-11T09:30:00Z' : '09:30–10:00';
+  $('#fixture-key').textContent = operationId;
+  $('#fixture-service').textContent = fixture.service;
+  $('#fixture-slot').textContent = fixture.slot;
+  $('#operation-id-label').textContent = webhook ? 'Event ID' : 'Operation key';
+  $('#probe-value-label').textContent = webhook ? 'New event type' : 'New time window';
   $('#key-label').textContent = webhook ? 'Event ID' : 'Operation';
   $('#payload-label').textContent = webhook ? 'Event type' : 'Seeded request';
   $('#time-label').textContent = webhook ? 'Occurred at' : 'Time window';
@@ -290,7 +307,9 @@ function render(message = '') {
   $('#export').disabled = !started;
   $('#retry-more').hidden = !retried;
   $('#probe').hidden = !fixed || !stableKey || !state.visits.length;
-  $('#probe').disabled = state.conflict;
+  $('#probe-setting').hidden = $('#probe').hidden;
+  probeValue.disabled = state.conflict;
+  updateProbeButton();
   $('#probe-result').textContent = state.conflict
     ? webhook
       ? '409 received. Original event application preserved.'
@@ -321,10 +340,11 @@ $('#retry-more').addEventListener('click', () => {
 });
 $('#probe').addEventListener('click', () => {
   const moveFocus = document.activeElement === $('#probe');
-  state = probeConflict(state);
+  state = probeConflict(state, probeValue.value);
   render();
   if (moveFocus && $('#probe').disabled) $('#retry-more').focus();
 });
+probeValue.addEventListener('input', updateProbeButton);
 $('#reset').addEventListener('click', reset);
 for (const button of document.querySelectorAll('[data-fault]'))
   button.addEventListener('click', () => {
@@ -334,8 +354,12 @@ for (const button of document.querySelectorAll('[data-fault]'))
     }
     reset();
   });
-for (const el of [$('#stable-key'), $('#retries'), $('#scenario')])
+for (const el of [$('#stable-key'), $('#retries'), $('#operation-id')])
   el.addEventListener('change', reset);
+$('#scenario').addEventListener('change', () => {
+  $('#operation-id').value = fixtures[$('#scenario').value].operation;
+  reset();
+});
 $('#export').addEventListener('click', () => {
   const blob = new Blob(
     [
@@ -354,4 +378,4 @@ $('#export').addEventListener('click', () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
-render();
+reset();

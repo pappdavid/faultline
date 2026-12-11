@@ -6,9 +6,13 @@ export const BOOKING = Object.freeze({
   location: 'Demo workshop'
 });
 export const WEBHOOK = Object.freeze({ operation: 'EVT-482', service: 'invoice.paid', slot: '2026-12-11T09:30:00Z', location: 'Account AC-204' });
-const payloadFor = (run) => run.config.scenario === 'webhook' ? WEBHOOK : BOOKING;
+const fixtureFor = (scenario) => scenario === 'webhook' ? WEBHOOK : BOOKING;
+const payloadFor = ({ config }) => ({ ...fixtureFor(config.scenario), operation: config.operationId });
+export const changedField = (scenario) => scenario === 'webhook' ? 'service' : 'slot';
+export const changedValue = (scenario) => scenario === 'webhook' ? 'invoice.voided' : '11:00–11:30';
 export function createRun({
   scenario = 'booking',
+  operationId = fixtureFor(scenario).operation,
   adapter = 'baseline',
   fault = 'after',
   stableKey = true,
@@ -16,6 +20,8 @@ export function createRun({
 } = {}) {
   if (
     !['booking', 'webhook'].includes(scenario) ||
+    typeof operationId !== 'string' ||
+    !operationId.trim() ||
     !['baseline', 'fixed'].includes(adapter) ||
     !['after', 'before', 'none'].includes(fault) ||
     typeof stableKey !== 'boolean' ||
@@ -25,7 +31,7 @@ export function createRun({
   )
     throw new Error('Invalid run configuration');
   return {
-    config: { scenario, adapter, fault, stableKey, retries },
+    config: { scenario, operationId: operationId.trim(), adapter, fault, stableKey, retries },
     phase: 'ready',
     attempts: 0,
     visits: [],
@@ -54,7 +60,7 @@ function fingerprintOf(payload) {
   ]);
 }
 function receive(run, key, payload, fingerprint) {
-  const receipt = run.receipts[key];
+  const receipt = Object.hasOwn(run.receipts, key) ? run.receipts[key] : undefined;
   if (run.config.adapter === 'fixed' && receipt) {
     if (receipt.fingerprint !== fingerprint) {
       event(
@@ -78,7 +84,7 @@ function receive(run, key, payload, fingerprint) {
   const id = `${run.config.scenario === 'webhook' ? 'APP' : 'VIS'}-${742 + run.visits.length}`;
   // One synchronous transaction in this model: effect + receipt commit together.
   run.visits.push({ id, key, ...payload });
-  if (run.config.adapter === 'fixed') run.receipts[key] = { fingerprint, id };
+  if (run.config.adapter === 'fixed') run.receipts = { ...run.receipts, [key]: { fingerprint, id } };
   event(
     run,
     'commit',
@@ -95,8 +101,8 @@ function attempt(run, payload = payloadFor(run), drop = false) {
   run.attempts += 1;
   const key =
     run.config.stableKey || run.attempts === 1
-      ? payloadFor(run).operation
-      : `${payloadFor(run).operation}-retry-${run.attempts}`;
+      ? run.config.operationId
+      : `${run.config.operationId}-retry-${run.attempts}`;
   const fingerprint = fingerprintOf(payload);
   const reachedReceiver = !(drop && run.config.fault === 'before');
   event(
@@ -162,15 +168,20 @@ export function replayFixed(state) {
   run.phase = 'retried';
   return run;
 }
-export function probeConflict(state) {
+export function probeConflict(state, value = changedValue(state.config.scenario)) {
+  const payload = payloadFor(state);
+  const field = changedField(state.config.scenario);
+  const replacement = value.trim();
   if (
     state.config.adapter !== 'fixed' ||
     !state.visits.length ||
-    !state.config.stableKey
+    !state.config.stableKey ||
+    !replacement ||
+    replacement === payload[field]
   )
     return state;
   const run = structuredClone(state);
-  attempt(run, { ...payloadFor(run), slot: '11:00–11:30' });
+  attempt(run, { ...payload, [field]: replacement });
   return run;
 }
 export function assertions(run) {
@@ -178,7 +189,7 @@ export function assertions(run) {
     completion:
       !!run.observedId && run.visits.some((v) => v.id === run.observedId),
     uniqueness:
-      run.visits.filter((v) => v.operation === payloadFor(run).operation).length === 1
+      run.visits.filter((v) => v.operation === run.config.operationId).length === 1
   };
   if (run.conflict) {
     const refusal = run.trace.find((e) => e.kind === 'conflict');

@@ -262,7 +262,7 @@ h1 span {
   flex-direction: column;
   gap: 8px;
 }
-.retry-setting select {
+.retry-setting :is(select, input) {
   height: 38px;
   background: white;
   border: 1px solid var(--border);
@@ -272,6 +272,10 @@ h1 span {
     11px Geist,
     system-ui;
   color: #494357;
+}
+.retry-setting input {
+  width: 140px;
+  padding-right: 11px;
 }
 .key-setting {
   margin-left: auto;
@@ -1108,8 +1112,11 @@ footer a {
     align-items: center;
     justify-content: space-between;
   }
-  .retry-setting select {
+  .retry-setting :is(select, input) {
     min-width: 140px;
+  }
+  #probe-setting {
+    width: 100%;
   }
   .key-setting {
     grid-column: auto;

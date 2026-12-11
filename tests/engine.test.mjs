@@ -68,6 +68,30 @@ test('payload conflict rejects mutation without creating an effect', () => {
   assert.match(probed.trace.at(-1).detail, /Stored fingerprint:.*09:30.*Incoming fingerprint:.*11:00/);
   assert.equal(receipt(probed).assertions.conflictRejected, true);
 });
+test('edited operation IDs and payloads compare against the original receipt', () => {
+  for (const [scenario, operationId, original, changed] of [
+    ['booking', '__proto__', '09:30–10:00', '13:00–13:30'],
+    ['booking', 'WORK-924', '09:30–10:00', '15:30–16:00'],
+    ['webhook', 'constructor', 'invoice.paid', 'invoice.refunded']
+  ]) {
+    const config = { scenario, operationId, retries: 3 };
+    const baseline = retry(sendFirst(createRun(config)));
+    const fixed = replayFixed(baseline);
+    assert.equal(baseline.visits.length, 4);
+    assert.equal(fixed.visits.length, 1);
+    assert.deepEqual(Object.keys(fixed.receipts), [operationId]);
+    assert.equal(fixed.observedId, fixed.receipts[operationId].id);
+    assert.equal(probeConflict(fixed, original), fixed);
+    assert.equal(probeConflict(fixed, ' '), fixed);
+    const conflict = probeConflict(fixed, changed);
+    const refusal = conflict.trace.at(-1);
+    assert.equal(refusal.key, operationId);
+    assert.ok(JSON.parse(refusal.fingerprint).includes(changed));
+    assert.ok(JSON.parse(refusal.storedFingerprint).includes(original));
+    assert.equal(assertions(conflict).conflictRejected, true);
+    assert.deepEqual(conflict.receipts, fixed.receipts);
+  }
+});
 test('downloaded attempts identify the exact fingerprints compared by the receiver', () => {
   const baseline = retry(sendFirst(createRun()));
   const fixed = replayFixed(baseline);

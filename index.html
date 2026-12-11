@@ -97,6 +97,9 @@
               <option value="3">3 retries</option>
               <option value="5">5 retries</option>
             </select></label
+          ><label class="retry-setting"
+            ><span id="operation-id-label">Operation key</span><input id="operation-id" type="text" maxlength="64" value="WORK-318" />
+          </label
           ><label class="key-setting"
             ><input id="stable-key" type="checkbox" checked /><span
               ><span id="stable-label">Keep the same operation key</span><small
@@ -209,6 +212,9 @@
         <div class="after-actions">
           <button id="retry-more" class="text-button" type="button" hidden>
             Retry again</button
+          ><label id="probe-setting" class="retry-setting" hidden
+            ><span id="probe-value-label">New time window</span><input id="probe-value" type="text" maxlength="64" />
+          </label
           ><button id="probe" class="text-button" type="button" hidden>
             Test a changed payload →</button
           ><span id="probe-result"></span>

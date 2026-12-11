@@ -105,6 +105,7 @@ async function setup() {
   }
   const ids = [
     'key-label', 'payload-label', 'time-label', 'stable-label',
+    'operation-id', 'operation-id-label', 'probe-setting', 'probe-value', 'probe-value-label',
     'trace',
     'scenario', 'workbench-title', 'effect-label', 'intent-label', 'fixture-key', 'fixture-service', 'fixture-slot', 'completion-label', 'uniqueness-label',
     'stable-key',
@@ -193,12 +194,22 @@ test('empty-state diagram matches each fault position', async () => {
 
 test('attempts and receipts show compared fingerprints and conflict assertion', async () => {
   const { elements } = await setup();
+  const operation = elements.get('#operation-id');
+  operation.value = 'WORK-619';
+  operation.listeners.change();
   const primary = elements.get('#primary');
   primary.click(); primary.click(); primary.click();
-  assert.match(elements.get('#trace').textContent, /Operation key: WORK-318.*Payload fingerprint:/);
-  assert.match(elements.get('#receipts').textContent, /WORK-318.*Fingerprint:/);
+  assert.match(elements.get('#trace').textContent, /Operation key: WORK-619.*Payload fingerprint:/);
+  assert.match(elements.get('#receipts').textContent, /WORK-619.*Fingerprint:/);
+  const value = elements.get('#probe-value');
+  assert.equal(elements.get('#probe-setting').hidden, false);
+  value.value = '09:30–10:00';
+  value.listeners.input();
+  assert.equal(elements.get('#probe').disabled, true);
+  value.value = '15:30–16:00';
+  value.listeners.input();
   elements.get('#probe').click();
-  assert.match(elements.get('#trace').textContent, /Stored fingerprint:.*Incoming fingerprint:/);
+  assert.match(elements.get('#trace').textContent, /Stored fingerprint:.*09:30.*Incoming fingerprint:.*15:30/);
   assert.equal(elements.get('#conflictRejected').textContent, 'PASS');
 });
 
@@ -207,6 +218,10 @@ test('webhook scenario displays duplicate delivery and fixed replay', async () =
   const { elements } = await setup();
   const scenario = elements.get('#scenario');
   scenario.value = 'webhook'; scenario.listeners.change();
+  const eventId = elements.get('#operation-id');
+  assert.equal(eventId.value, 'EVT-482');
+  eventId.value = 'EVT-619';
+  eventId.listeners.change();
   const primary = elements.get('#primary');
   primary.click();
   assert.match(elements.get('#trace').textContent, /Acknowledgement lost/);
@@ -216,9 +231,9 @@ test('webhook scenario displays duplicate delivery and fixed replay', async () =
   primary.click();
   assert.equal(elements.get('#visit-count').textContent, '1');
   assert.equal(elements.get('#uniqueness').textContent, 'PASS');
-  assert.match(elements.get('#receipts').textContent, /EVT-482/);
+  assert.match(elements.get('#receipts').textContent, /EVT-619/);
   assert.equal(elements.get('#key-label').textContent, 'Event ID');
-  assert.match(elements.get('#trace').textContent, /Event ID \(operation key\): EVT-482/);
+  assert.match(elements.get('#trace').textContent, /Event ID \(operation key\): EVT-619/);
   assert.match(elements.get('#announcement').textContent, /1 event applications/);
   elements.get('#probe').click();
   assert.equal(elements.get('#conflictRejected').textContent, 'PASS');
