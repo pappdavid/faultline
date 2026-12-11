@@ -15,6 +15,8 @@
 
 Each attempt shows its operation key and payload fingerprint. Stored receipts show the fingerprint used for comparison; the changed-payload action shows the refused comparison and its assertion. Events, receipts and assertions on the page come from the engine. You can export a run as JSON.
 
+Select **Webhook delivery** to model an event whose acknowledgement is lost. The sender retries, the baseline receiver applies the event twice, and the fixed receiver records the event ID and returns its receipt. The trace and JSON export include both runs.
+
 ## Run it
 
 No build step and no dependencies.
@@ -31,7 +33,7 @@ Then open `http://localhost:4173/index.html`.
 npm test
 ```
 
-Twelve tests cover the engine's state transitions and the page wiring, using Node's built-in test runner.
+Tests cover the engine's state transitions and the page wiring, using Node's built-in test runner.
 
 ## Layout
 

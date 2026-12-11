@@ -64,7 +64,7 @@
         <div class="bench-bar">
           <div>
             <span class="lab-icon" aria-hidden="true">⌁</span
-            ><strong>Booking workbench</strong
+            ><strong id="workbench-title">Booking workbench</strong
             ><span class="badge">BROWSER SIMULATION</span>
           </div>
           <button id="reset" class="text-button" type="button">
@@ -72,6 +72,7 @@
           </button>
         </div>
         <div class="config">
+          <label class="retry-setting">Scenario<select id="scenario"><option value="booking">Booking API</option><option value="webhook">Webhook delivery</option></select></label>
           <fieldset>
             <legend>01 · Place the fault</legend>
             <div class="segments">
@@ -147,7 +148,7 @@
             </div>
             <div class="visit-count">
               <strong id="visit-count">0</strong>
-              <div>visits committed<small>One intended booking</small></div>
+              <div><span id="effect-label">visits committed</span><small id="intent-label">One intended booking</small></div>
             </div>
             <div id="state-callout" class="state-callout">
               The receiver is empty. Start the experiment.
@@ -155,15 +156,15 @@
             <dl class="booking">
               <div>
                 <dt>Operation</dt>
-                <dd>WORK-318</dd>
+                <dd id="fixture-key">WORK-318</dd>
               </div>
               <div>
                 <dt>Seeded request</dt>
-                <dd>Boiler inspection</dd>
+                <dd id="fixture-service">Boiler inspection</dd>
               </div>
               <div>
                 <dt>Time window</dt>
-                <dd>09:30–10:00</dd>
+                <dd id="fixture-slot">09:30–10:00</dd>
               </div>
             </dl>
             <div
@@ -175,14 +176,14 @@
             <div class="checks">
               <h3>Assertions against receiver state</h3>
               <div>
-                <span>Client has a confirmed visit</span
+                <span id="completion-label">Client has a confirmed visit</span
                 ><strong id="completion" class="pending">NOT RUN</strong>
               </div>
               <div id="conflict-assertion" hidden>
                 <span>Changed payload rejected</span><strong id="conflictRejected" class="pending">NOT RUN</strong>
               </div>
               <div>
-                <span>Exactly one visit exists</span
+                <span id="uniqueness-label">Exactly one visit exists</span
                 ><strong id="uniqueness" class="pending">NOT RUN</strong>
               </div>
             </div>

@@ -105,6 +105,7 @@ async function setup() {
   }
   const ids = [
     'trace',
+    'scenario', 'workbench-title', 'effect-label', 'intent-label', 'fixture-key', 'fixture-service', 'fixture-slot', 'completion-label', 'uniqueness-label',
     'stable-key',
     'retries',
     'scenario-note',
@@ -127,6 +128,7 @@ async function setup() {
     'reset'
   ];
   for (const id of ids) elements.set(`#${id}`, new Element());
+  elements.get('#scenario').value = 'booking';
   elements.get('#stable-key').checked = true;
   elements.get('#retries').value = '1';
   const empty = new Element('li');
@@ -197,4 +199,21 @@ test('attempts and receipts show compared fingerprints and conflict assertion', 
   elements.get('#probe').click();
   assert.match(elements.get('#trace').textContent, /Stored fingerprint:.*Incoming fingerprint:/);
   assert.equal(elements.get('#conflictRejected').textContent, 'PASS');
+});
+
+
+test('webhook scenario displays duplicate delivery and fixed replay', async () => {
+  const { elements } = await setup();
+  const scenario = elements.get('#scenario');
+  scenario.value = 'webhook'; scenario.listeners.change();
+  const primary = elements.get('#primary');
+  primary.click();
+  assert.match(elements.get('#trace').textContent, /Acknowledgement lost/);
+  primary.click();
+  assert.equal(elements.get('#visit-count').textContent, '2');
+  assert.equal(elements.get('#uniqueness').textContent, 'FAIL');
+  primary.click();
+  assert.equal(elements.get('#visit-count').textContent, '1');
+  assert.equal(elements.get('#uniqueness').textContent, 'PASS');
+  assert.match(elements.get('#receipts').textContent, /EVT-482/);
 });

@@ -105,3 +105,17 @@ test('fixed replay matches all prior baseline attempts including extra batches',
   assert.equal(baseline.visits.length, 10);
   assert.equal(fixed.visits.length, 1);
 });
+
+
+test('webhook acknowledgement loss duplicates delivery until event IDs are recorded', () => {
+  const baseline = retry(sendFirst(createRun({ scenario: 'webhook' })));
+  assert.equal(baseline.visits.length, 2);
+  assert.equal(assertions(baseline).uniqueness, false);
+  assert.match(baseline.trace.find(e => e.kind === 'drop').title, /Acknowledgement lost/);
+  const fixed = replayFixed(baseline);
+  assert.equal(fixed.visits.length, 1);
+  assert.equal(fixed.receipts['EVT-482'].id, fixed.observedId);
+  assert.deepEqual(assertions(fixed), { completion: true, uniqueness: true });
+  assert.equal(receipt(fixed).config.scenario, 'webhook');
+  assert.equal(probeConflict(fixed).conflict, true);
+});

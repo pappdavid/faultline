@@ -12,6 +12,7 @@ let state = createRun();
 let baseline = null;
 const emptyState = $('#trace .empty-state').cloneNode(true);
 const config = () => ({
+  scenario: $('#scenario').value,
   fault: $('[data-fault][aria-pressed="true"]').dataset.fault,
   stableKey: $('#stable-key').checked,
   retries: Number($('#retries').value)
@@ -40,11 +41,20 @@ function announce(text) {
 function render(message = '') {
   const { adapter, fault, stableKey } = state.config;
   const fixed = adapter === 'fixed';
+  const webhook = state.config.scenario === 'webhook';
+  $('#workbench-title').textContent = webhook ? 'Webhook workbench' : 'Booking workbench';
+  $('#effect-label').textContent = webhook ? 'event applications' : 'visits committed';
+  $('#intent-label').textContent = webhook ? 'One intended event' : 'One intended booking';
+  $('#fixture-key').textContent = webhook ? 'EVT-482' : 'WORK-318';
+  $('#fixture-service').textContent = webhook ? 'invoice.paid' : 'Boiler inspection';
+  $('#fixture-slot').textContent = webhook ? '2026-12-11T09:30:00Z' : '09:30–10:00';
+  $('#completion-label').textContent = webhook ? 'Sender received acknowledgement' : 'Client has a confirmed visit';
+  $('#uniqueness-label').textContent = webhook ? 'Event applied exactly once' : 'Exactly one visit exists';
   const started = state.phase !== 'ready';
   const retried = state.phase === 'retried';
   const checks = assertions(state);
   $('#scenario-note').textContent =
-    faultDescriptions[fault] +
+    (webhook && fault === 'after' ? 'The receiver applies the event, but its acknowledgement is lost. The sender retries the delivery.' : faultDescriptions[fault]) +
     (!stableKey
       ? ' Warning: each retry gets a new key, so even the fixed receiver will create new visits.'
       : '');
@@ -225,6 +235,16 @@ function render(message = '') {
       return span;
     })()
   );
+  if (webhook && !started) {
+    primary.textContent = 'Send webhook delivery →';
+    $('#guidance').replaceChildren(node('span', 'step-circle', '1'), node('span', '', 'Send the event through the selected fault.'));
+  }
+  if (webhook && started) {
+    callout.textContent = state.visits.length > 1 ? 'Duplicate event application. The sender retried without an acknowledgement.' : !state.observedId && state.visits.length ? 'Event applied; acknowledgement missing.' : state.visits.length ? 'One event application. The sender received an acknowledgement.' : 'The delivery did not reach the receiver.';
+    $('#guidance').replaceChildren(node('span', 'step-circle', !retried ? '2' : '3'), node('span', '', !retried ? 'Retry the delivery and inspect the event applications.' : fixed ? 'The recorded event ID returns the original acknowledgement.' : 'Replay the same deliveries with event ID deduplication.'));
+    if (!retried) primary.textContent = 'Retry delivery →';
+    if (fixed && state.conflict) $('#probe-result').textContent = '409 received. Original event application preserved.';
+  }
   $('#export').disabled = !started;
   $('#retry-more').hidden = !retried;
   $('#probe').hidden = !fixed || !stableKey || !state.visits.length;
@@ -270,7 +290,7 @@ for (const button of document.querySelectorAll('[data-fault]'))
     }
     reset();
   });
-for (const el of [$('#stable-key'), $('#retries')])
+for (const el of [$('#stable-key'), $('#retries'), $('#scenario')])
   el.addEventListener('change', reset);
 $('#export').addEventListener('click', () => {
   const blob = new Blob(
