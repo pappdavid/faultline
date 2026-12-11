@@ -1,6 +1,6 @@
 # Faultline
 
-**A retry is not a guarantee.** Faultline is an executable browser model of retries and idempotency. Lose the request before the commit or the response after it, watch a naive retry create a duplicate, then replay the same failure against an idempotent receiver.
+Faultline is a browser model of booking and webhook retries. Lose a request before the commit or a response after it, watch a naive retry create a duplicate, then replay the same failure against an idempotent receiver.
 
 **[Open the live study](https://davidpapp.dev/faultline/index.html)**
 
@@ -44,15 +44,10 @@ Tests cover the engine's state transitions and the page wiring, using Node's bui
 | `index.html`, `style.css` | The study itself. |
 | `tests/` | Engine and page tests. |
 
-## What this is not
+## Model state
 
-This is a deterministic teaching model in browser JavaScript, not a durable service and not a test of real distributed systems.
-
-- The booking is seeded. Receiver state lives in browser memory, per tab, and resets on reload.
-- One synchronous receiver transition stands in for one atomic transaction that creates the visit and saves its idempotency receipt together. Nothing interleaves inside it.
-- A production receiver needs a transactional unique constraint, key scoping per tenant and operation, validation, recovery, and a retention policy for receipts.
-- It makes no exactly-once claim about any real provider.
+The model starts with a fictional booking or webhook event. The receiver stores its state in browser memory and resets on reload. In fixed mode, one synchronous transition commits the effect and stores its receipt together.
 
 ## Licence
 
-MIT © 2026 David Papp. First published as part of [davidpapp.dev](https://davidpapp.dev); the commit history here keeps the original dates.
+MIT © 2026 David Papp.

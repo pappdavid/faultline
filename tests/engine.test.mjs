@@ -125,14 +125,14 @@ test('reset and independent runs share no mutable state', () => {
   assert.equal(a.visits.length, 2);
   assert.equal(retry(b), b);
 });
-test('evidence contains model caveats and computed assertions', () => {
+test('evidence records receiver behavior and computed assertions', () => {
   const run = replayFixed(retry(sendFirst(createRun())));
   const evidence = JSON.parse(JSON.stringify(receipt(run)));
   assert.match(evidence.disclosure, /in-memory/i);
-  assert.match(evidence.disclosure, /not proof/);
+  assert.match(evidence.disclosure, /effect and receipt commit together/i);
   assert.deepEqual(evidence.assertions, assertions(run));
 });
-test('invalid configs rejected rather than silently normalized', () => {
+test('invalid configurations are rejected', () => {
   for (const config of [
     { fault: 'oops' },
     { retries: 0 },

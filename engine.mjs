@@ -1,4 +1,4 @@
-/** A deterministic, in-memory receiver model. No external requests are made. */
+/** A deterministic, in-memory receiver model. */
 export const BOOKING = Object.freeze({
   operation: 'WORK-318',
   service: 'Boiler inspection',
@@ -208,12 +208,12 @@ export function assertions(run) {
   return checks;
 }
 export function receipt(run) {
+  const { scenario, adapter } = run.config;
+  const example = scenario === 'webhook' ? 'webhook event' : 'booking';
   return {
     showcase: 'Faultline',
     modelVersion: 1,
-    disclosure:
-      'Executed deterministic browser simulation. Seeded booking. In-memory receiver, no network or real booking. Atomic effect + receipt is an explicit model assumption; not proof of durable distributed behavior.',
-    ...(run.config.scenario === 'webhook' ? { disclosure: 'Executed deterministic browser simulation. Seeded webhook event. In-memory receiver; event application and receipt commit together.' } : {}),
+    disclosure: `Deterministic simulation of a fictional ${example}. In-memory receiver.${adapter === 'fixed' ? ' The effect and receipt commit together.' : ''}`,
     ...run,
     assertions: assertions(run)
   };

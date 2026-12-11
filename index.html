@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="Break a booking workflow, expose a duplicate, and test the idempotency contract that prevents it. A no-login, interactive reliability showcase by David Papp."
+      content="Simulate booking and webhook retries and see how an idempotent receiver prevents duplicate effects."
     />
-    <title>Faultline · A retry is not a guarantee</title>
+    <title>Faultline · Booking and webhook retries</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236e46e8'/%3E%3Cpath d='M10 44 25 23 36 36 54 14' fill='none' stroke='white' stroke-width='7'/%3E%3C/svg%3E"
@@ -31,8 +31,7 @@
     <main>
       <noscript
         ><p>
-          This interactive showcase needs JavaScript. No account or external
-          service is required.
+          Enable JavaScript to run the experiment.
         </p></noscript
       >
       <section class="intro" aria-labelledby="headline">
@@ -52,8 +51,8 @@
         </div>
         <div class="intro-note">
           <span class="note-num">01 / THE COMMIT BOUNDARY</span>
-          <p>A small failure.<br />A very expensive assumption.</p>
-          <span class="pill">No login. No real bookings.</span>
+          <p>A response can go missing<br />after the receiver commits.</p>
+          <span class="pill">Fictional booking and webhook</span>
         </div>
       </section>
       <section
@@ -126,8 +125,6 @@
             <ol
               id="trace"
               class="trace"
-              tabindex="0"
-              aria-label="Execution trace. Scroll to inspect all events"
               tabindex="0"
               aria-label="Execution trace. Scroll to inspect all events"
             >
@@ -235,12 +232,11 @@
         <div>
           <p class="eyebrow">THE FIX IS A RECEIVER CONTRACT</p>
           <h2 id="contract-title">
-            Remember the operation.<br />Not just the attempt.
+            Store a receipt for each operation.
           </h2>
           <p>
-            A retry is safe only when the receiver can recognize the same
-            intended action. A client-side “success” message is not evidence of
-            one effect.
+            The receiver uses the operation key to find the stored receipt and
+            compares the fingerprint before returning the saved result.
           </p>
           <a
             href="https://github.com/pappdavid/faultline"
@@ -263,7 +259,7 @@
               <span>02</span>
               <div>
                 <strong>Commit effect + receipt together</strong>
-                <p>Neither may exist without the other.</p>
+                <p>Write both in the same receiver transition.</p>
               </div>
             </li>
             <li>
@@ -280,28 +276,23 @@
           </p>
         </div>
       </section>
-      <section class="disclosure" aria-label="Scope and limitations">
-        <strong>Real execution. Simulated infrastructure.</strong>
+      <section class="disclosure" aria-label="Model state">
+        <strong>Browser execution</strong>
         <p>
           The state machine, retries, deduplication, assertions, and
-          downloadable traces execute in your browser. The booking and service
-          are seeded fixtures. State lives only in memory and resets on reload.
-          No requests reach a real provider.
+          downloadable traces run in your browser with a fictional booking or
+          webhook event.
         </p>
         <p>
-          The fix assumes atomic storage of the effect and receipt, a stable
-          key, and retained receipts. This model does not prove crash
-          durability, cross-process locking, or exactly-once behavior for
-          arbitrary services. A real receiver needs transactional storage,
-          payload validation, a retention policy, and reconciliation when it
-          cannot deduplicate.
+          The fixed receiver commits the effect and receipt together. It keeps
+          the receipts in memory until the experiment resets.
         </p>
       </section>
     </main>
     <footer>
       <span
         >Faultline / An engineering showcase by <a href="https://davidpapp.dev/">David Papp</a></span
-      ><span>Make the failure visible. Make the claim testable.</span>
+      >
     </footer>
   </body>
 </html>
