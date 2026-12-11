@@ -216,6 +216,7 @@ h1 span {
 }
 .config {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   padding: 21px 25px;
   gap: 26px;

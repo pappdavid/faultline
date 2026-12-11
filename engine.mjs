@@ -103,7 +103,7 @@ function attempt(run, payload = payloadFor(run), drop = false) {
     run,
     'request',
     `${run.config.scenario === 'webhook' ? 'Webhook delivery' : 'POST /visits'} · attempt ${run.attempts}`,
-    `Operation key: ${key}. Payload fingerprint: ${fingerprint}${
+    `${run.config.scenario === 'webhook' ? 'Event ID (operation key)' : 'Operation key'}: ${key}. Payload fingerprint: ${fingerprint}${
       !reachedReceiver ? ' (request did not reach the receiver)' :
       run.config.adapter === 'baseline' ? ' (baseline does not compare fingerprints)' : ''
     }`,

@@ -143,3 +143,32 @@ test('webhook acknowledgement loss duplicates delivery until event IDs are recor
   assert.equal(receipt(fixed).config.scenario, 'webhook');
   assert.equal(probeConflict(fixed).conflict, true);
 });
+
+test('webhook retries preserve event receipts across faults and repeated batches', () => {
+  for (const fault of ['after', 'before', 'none']) {
+    const first = sendFirst(createRun({ scenario: 'webhook', fault, retries: 3 }));
+    assert.equal(first.observedId !== null, fault === 'none');
+    let baseline = retry(retry(first));
+    const fixed = replayFixed(baseline);
+    assert.equal(fixed.attempts, baseline.attempts);
+    assert.equal(baseline.visits.length, fault === 'before' ? 6 : 7);
+    const saved = structuredClone(fixed.receipts);
+    const repeated = retry(retry(fixed));
+    assert.equal(repeated.visits.length, 1);
+    assert.deepEqual(repeated.receipts, saved);
+    const conflict = probeConflict(repeated);
+    assert.deepEqual(conflict.visits, repeated.visits);
+    assert.deepEqual(conflict.receipts, saved);
+    const exported = JSON.parse(JSON.stringify(receipt(conflict)));
+    assert.equal(exported.assertions.conflictRejected, true);
+    assert.equal(exported.config.scenario, 'webhook');
+    assert.equal(exported.trace.at(-1).key, 'EVT-482');
+  }
+  const changedIDs = replayFixed(retry(sendFirst(createRun({
+    scenario: 'webhook', stableKey: false
+  }))));
+  assert.equal(changedIDs.visits.length, 2);
+  assert.equal(assertions(changedIDs).uniqueness, false);
+  assert.deepEqual(Object.keys(changedIDs.receipts), ['EVT-482', 'EVT-482-retry-2']);
+  assert.throws(() => createRun({ scenario: 'unknown' }));
+});

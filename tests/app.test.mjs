@@ -104,6 +104,7 @@ async function setup() {
     }
   }
   const ids = [
+    'key-label', 'payload-label', 'time-label', 'stable-label',
     'trace',
     'scenario', 'workbench-title', 'effect-label', 'intent-label', 'fixture-key', 'fixture-service', 'fixture-slot', 'completion-label', 'uniqueness-label',
     'stable-key',
@@ -216,4 +217,36 @@ test('webhook scenario displays duplicate delivery and fixed replay', async () =
   assert.equal(elements.get('#visit-count').textContent, '1');
   assert.equal(elements.get('#uniqueness').textContent, 'PASS');
   assert.match(elements.get('#receipts').textContent, /EVT-482/);
+  assert.equal(elements.get('#key-label').textContent, 'Event ID');
+  assert.match(elements.get('#trace').textContent, /Event ID \(operation key\): EVT-482/);
+  assert.match(elements.get('#announcement').textContent, /1 event applications/);
+  elements.get('#probe').click();
+  assert.equal(elements.get('#conflictRejected').textContent, 'PASS');
+  assert.match(elements.get('#probe-result').textContent, /Original event application preserved/);
+  assert.match(elements.get('#announcement').textContent, /Original event application preserved/);
+  scenario.value = 'booking'; scenario.listeners.change();
+  assert.equal(elements.get('#key-label').textContent, 'Operation');
+  assert.equal(elements.get('#visit-count').textContent, '0');
+  assert.equal(elements.get('#receipts').textContent, '');
+  assert.equal(elements.get('#conflict-assertion').hidden, true);
+});
+
+test('webhook guidance describes each fault and changed event IDs', async () => {
+  const { elements, faults, document } = await setup();
+  elements.get('#scenario').value = 'webhook';
+  elements.get('#scenario').listeners.change();
+  assert.match(document.querySelector('#trace .empty-state .mini-flow').textContent, /Delivery.*Apply event.*×.*Acknowledgement/);
+  faults[1].click();
+  assert.match(elements.get('#scenario-note').textContent, /delivery is lost/i);
+  assert.match(document.querySelector('#trace .empty-state .mini-flow').textContent, /Delivery.*×.*Receiver/);
+  faults[2].click();
+  assert.match(elements.get('#scenario-note').textContent, /acknowledgement both arrive/);
+  assert.match(document.querySelector('#trace .empty-state .mini-flow').textContent, /Delivery.*→.*Apply event.*→.*Acknowledgement/);
+  elements.get('#stable-key').checked = false;
+  elements.get('#stable-key').listeners.change();
+  const primary = elements.get('#primary');
+  primary.click(); primary.click(); primary.click();
+  assert.equal(elements.get('#uniqueness').textContent, 'FAIL');
+  assert.match(elements.get('#guidance').textContent, /changed event ID prevents deduplication/);
+  assert.doesNotMatch(elements.get('#state-callout').textContent, /without an acknowledgement|visit/i);
 });

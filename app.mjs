@@ -48,15 +48,26 @@ function render(message = '') {
   $('#fixture-key').textContent = webhook ? 'EVT-482' : 'WORK-318';
   $('#fixture-service').textContent = webhook ? 'invoice.paid' : 'Boiler inspection';
   $('#fixture-slot').textContent = webhook ? '2026-12-11T09:30:00Z' : '09:30–10:00';
+  $('#key-label').textContent = webhook ? 'Event ID' : 'Operation';
+  $('#payload-label').textContent = webhook ? 'Event type' : 'Seeded request';
+  $('#time-label').textContent = webhook ? 'Occurred at' : 'Time window';
+  $('#stable-label').textContent = webhook ? 'Keep the same event ID' : 'Keep the same operation key';
+  $('#visits').setAttribute('aria-label', webhook ? 'Event application records' : 'Committed visit records');
   $('#completion-label').textContent = webhook ? 'Sender received acknowledgement' : 'Client has a confirmed visit';
   $('#uniqueness-label').textContent = webhook ? 'Event applied exactly once' : 'Exactly one visit exists';
   const started = state.phase !== 'ready';
   const retried = state.phase === 'retried';
   const checks = assertions(state);
   $('#scenario-note').textContent =
-    (webhook && fault === 'after' ? 'The receiver applies the event, but its acknowledgement is lost. The sender retries the delivery.' : faultDescriptions[fault]) +
+    (webhook ? {
+      after: 'The receiver applies the event, but its acknowledgement is lost. The sender retries the delivery.',
+      before: 'The delivery is lost before reaching the receiver. The event is applied only when a retry arrives.',
+      none: 'Control experiment: the delivery and acknowledgement both arrive. Deliver again to test duplicate protection.'
+    }[fault] : faultDescriptions[fault]) +
     (!stableKey
-      ? ' Warning: each retry gets a new key, so even the fixed receiver will create new visits.'
+      ? webhook
+        ? ' Each retry gets a new event ID, so even the fixed receiver applies the event again.'
+        : ' Warning: each retry gets a new key, so even the fixed receiver will create new visits.'
       : '');
   $('#adapter-label').textContent = fixed
     ? 'FIXED / ATOMIC DEDUPLICATION'
@@ -237,26 +248,59 @@ function render(message = '') {
   );
   if (webhook && !started) {
     primary.textContent = 'Send webhook delivery →';
+    $('#trace .empty-state p').textContent = fault === 'after'
+      ? 'Deliver one event and lose its acknowledgement. Then inspect what the receiver applied.'
+      : fault === 'before'
+        ? 'Lose one delivery before it reaches the receiver. Then retry the event.'
+        : 'Deliver one event and receive its acknowledgement. Then deliver it again.';
+    const flow = $('#trace .empty-state .mini-flow');
+    flow.replaceChildren(
+      node('span', '', 'Delivery'),
+      node('i', fault === 'before' ? 'broken' : '', fault === 'before' ? '×' : '→'),
+      node('span', '', fault === 'before' ? 'Receiver' : 'Apply event'),
+      ...(fault === 'before' ? [] : [
+        node('i', fault === 'after' ? 'broken' : '', fault === 'after' ? '×' : '→'),
+        node('span', '', 'Acknowledgement')
+      ])
+    );
     $('#guidance').replaceChildren(node('span', 'step-circle', '1'), node('span', '', 'Send the event through the selected fault.'));
   }
   if (webhook && started) {
-    callout.textContent = state.visits.length > 1 ? 'Duplicate event application. The sender retried without an acknowledgement.' : !state.observedId && state.visits.length ? 'Event applied; acknowledgement missing.' : state.visits.length ? 'One event application. The sender received an acknowledgement.' : 'The delivery did not reach the receiver.';
-    $('#guidance').replaceChildren(node('span', 'step-circle', !retried ? '2' : '3'), node('span', '', !retried ? 'Retry the delivery and inspect the event applications.' : fixed ? 'The recorded event ID returns the original acknowledgement.' : 'Replay the same deliveries with event ID deduplication.'));
-    if (!retried) primary.textContent = 'Retry delivery →';
-    if (fixed && state.conflict) $('#probe-result').textContent = '409 received. Original event application preserved.';
+    callout.textContent = state.visits.length > 1
+      ? fixed
+        ? 'Different event IDs. The receiver applies each as a new event.'
+        : 'Duplicate event application. The receiver applied the same event on each delivery.'
+      : !state.observedId && state.visits.length
+        ? 'Event applied. Acknowledgement missing.'
+        : state.visits.length
+          ? 'One event application. The sender received an acknowledgement.'
+          : 'The delivery did not reach the receiver.';
+    $('#guidance').replaceChildren(
+      node('span', 'step-circle', !retried ? '2' : '3'),
+      node('span', '', !retried
+        ? 'Retry the delivery and inspect the event applications.'
+        : fixed
+          ? checks.uniqueness
+            ? 'The recorded event ID returns the original acknowledgement.'
+            : 'A changed event ID prevents deduplication.'
+          : 'Replay the same deliveries with event ID deduplication.')
+    );
+    if (!retried) primary.textContent = `Retry ${state.config.retries === 1 ? 'delivery' : `delivery ${state.config.retries} times`} →`;
   }
   $('#export').disabled = !started;
   $('#retry-more').hidden = !retried;
   $('#probe').hidden = !fixed || !stableKey || !state.visits.length;
   $('#probe').disabled = state.conflict;
   $('#probe-result').textContent = state.conflict
-    ? '409 received. Original visit preserved.'
+    ? webhook
+      ? '409 received. Original event application preserved.'
+      : '409 received. Original visit preserved.'
     : '';
   announce(
-    message ||
+    message || (state.conflict ? $('#probe-result').textContent : '') ||
       (!started
         ? 'Experiment reset.'
-        : `${fixed ? 'Fixed receiver' : 'Baseline'}: ${state.visits.length} visits committed. Completion ${checks.completion ? 'passes' : 'fails'}. Uniqueness ${checks.uniqueness ? 'passes' : 'fails'}.`)
+        : `${fixed ? 'Fixed receiver' : 'Baseline'}: ${state.visits.length} ${webhook ? 'event applications' : 'visits committed'}. Completion ${checks.completion ? 'passes' : 'fails'}. Uniqueness ${checks.uniqueness ? 'passes' : 'fails'}.`)
   );
 }
 $('#primary').addEventListener('click', () => {
@@ -278,7 +322,7 @@ $('#retry-more').addEventListener('click', () => {
 $('#probe').addEventListener('click', () => {
   const moveFocus = document.activeElement === $('#probe');
   state = probeConflict(state);
-  render(state.conflict ? '409 received. Original visit preserved.' : '');
+  render();
   if (moveFocus && $('#probe').disabled) $('#retry-more').focus();
 });
 $('#reset').addEventListener('click', reset);
