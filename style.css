@@ -466,13 +466,8 @@ h1 span {
 }
 .event.drop {
   background: #f8f4ff;
-  margin: 0 -8px;
-  padding: 14px 8px 14px 11px;
   border-radius: 7px;
   border-color: transparent;
-}
-.event.drop:before {
-  left: 22px;
 }
 .drop .event-marker {
   background: var(--purple);
@@ -563,6 +558,7 @@ h1 span {
 .booking > div:first-child dd {
   font-family: GeistMono, monospace;
   font-size: 10px;
+  overflow-wrap: anywhere;
 }
 .visits {
   max-height: 100px;
