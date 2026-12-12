@@ -1,297 +1,208 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta
-      name="description"
-      content="Simulate booking and webhook retries and see how an idempotent receiver prevents duplicate effects."
-    />
-    <title>Faultline · Booking and webhook retries</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236e46e8'/%3E%3Cpath d='M10 44 25 23 36 36 54 14' fill='none' stroke='white' stroke-width='7'/%3E%3C/svg%3E"
-    />
-    <link rel="stylesheet" href="./style.css" />
-    <script type="module" src="./app.mjs"></script>
-  </head>
-  <body>
-    <a class="skip" href="#workbench">Skip to experiment</a>
-    <header class="topbar">
-      <a class="brand" href="./index.html" aria-label="Faultline home"
-        ><svg viewBox="0 0 40 32" aria-hidden="true">
-          <path d="M2 28 14 10 23 21 38 3" /></svg
-        >Faultline<span class="version">/ 01</span></a
-      >
-      <nav aria-label="Page">
-        <a href="#contract">The contract</a
-        ><a href="https://davidpapp.dev/">David Papp <span aria-hidden="true">→</span></a>
-      </nav>
-    </header>
-    <main>
-      <noscript
-        ><p>
-          Enable JavaScript to run the experiment.
-        </p></noscript
-      >
-      <section class="intro" aria-labelledby="headline">
-        <div>
-          <p class="eyebrow">
-            <span class="dot"></span> INTERACTIVE SYSTEMS LAB
-          </p>
-          <h1 id="headline">
-            The booking succeeded.<br /><span>The response didn’t.</span>
-          </h1>
-          <p class="lede">
-            Your client sees a timeout. The service already committed.<br
-              class="desktop"
-            />
-            Retry the same request. How many visits exist now?
-          </p>
-        </div>
-        <div class="intro-note">
-          <span class="note-num">01 / THE COMMIT BOUNDARY</span>
-          <p>A response can go missing<br />after the receiver commits.</p>
-          <span class="pill">Fictional booking and webhook</span>
-        </div>
-      </section>
-      <section
-        id="workbench"
-        class="workbench"
-        aria-label="Interactive retry experiment"
-      >
-        <div class="bench-bar">
-          <div>
-            <span class="lab-icon" aria-hidden="true">⌁</span
-            ><strong id="workbench-title">Booking workbench</strong
-            ><span class="badge">BROWSER SIMULATION</span>
+<html lang="en" class="dp-demo">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Faultline · David Papp</title>
+  <link rel="icon" href="data:,">
+  <script>
+    try {
+      const profile = localStorage.getItem('dp-theme-profile');
+      if (['green', 'cyan', 'amber', 'pink'].includes(profile)) {
+        document.documentElement.dataset.themeProfile = profile;
+      }
+    } catch { /* The default palette also works without storage. */ }
+  </script>
+  <link rel="stylesheet" href="./dp-demo.css">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./faultline.js"></script>
+</head>
+<body>
+  <a class="skip" href="#workbench">Skip to experiment</a>
+  <canvas class="dp-gutters" aria-hidden="true"></canvas>
+  <header class="dp-hud">
+    <span><span class="hud-label">SYS.NAME:</span> <b>Faultline</b></span>
+    <span>BUILD: <b id="build"></b></span>
+    <span class="runtime"><span class="hud-label">RUNTIME:</span> <b><span class="hud-label">JavaScript / </span>browser</b></span>
+    <span class="dp-extra">NODE: <a href="https://davidpapp.dev/">davidpapp.dev</a></span>
+    <a class="dp-hud-end dp-status dp-ok" href="https://github.com/pappdavid/faultline">
+      <span class="dp-dot"></span><span class="repo">github.com/pappdavid/faultline</span><span class="short-source">[source]</span>
+    </a>
+  </header>
+  <nav class="dp-nav" aria-label="Portfolio">
+    <span class="dp-prompt" aria-hidden="true">[J/K: nav] &gt;</span>
+    <a class="dp-tab" href="https://davidpapp.dev/"><span class="dp-index">01._</span>Home</a>
+    <a class="dp-tab" href="https://davidpapp.dev/projects" aria-current="location"><span class="dp-index">02._</span>Projects</a>
+    <a class="dp-tab" href="https://davidpapp.dev/#skills"><span class="dp-index">03._</span>Skills</a>
+    <a class="dp-tab" href="https://davidpapp.dev/#contact"><span class="dp-index">04._</span>Contact</a>
+  </nav>
+
+  <main class="dp-shell">
+    <div class="dp-window" id="workbench" tabindex="-1">
+      <div class="dp-titlebar">
+        <span class="dp-lights" aria-hidden="true"></span>
+        <span class="dp-path">~/demos/faultline</span>
+        <nav class="dp-links" aria-label="Demo links">
+          <a href="https://davidpapp.dev/">[home]</a>
+          <a href="https://davidpapp.dev/projects#case-study-faultline">[back to projects]</a>
+          <a href="https://github.com/pappdavid/faultline">[source]</a>
+        </nav>
+      </div>
+      <div class="dp-body">
+        <section class="dp-grid" aria-labelledby="name">
+          <div class="dp-stack">
+            <h1 class="dp-title" id="name">Faultline</h1>
+            <p class="dp-lead"><span class="dp-prompt" aria-hidden="true">&gt; </span>Retry a simulated booking or webhook. Check for duplicate records.</p>
+            <div class="settings">
+              <label class="dp-field">Scenario
+                <select id="scenario">
+                  <option value="booking">Booking API</option>
+                  <option value="webhook">Webhook delivery</option>
+                </select>
+              </label>
+              <label class="dp-field">Retry batch
+                <select id="retries">
+                  <option value="1">1 retry</option>
+                  <option value="2">2 retries</option>
+                  <option value="3">3 retries</option>
+                  <option value="5">5 retries</option>
+                </select>
+              </label>
+            </div>
+            <fieldset class="dp-segment">
+              <legend>Drop point</legend>
+              <button data-fault="after" aria-pressed="true">After commit</button>
+              <button data-fault="before" aria-pressed="false">Before commit</button>
+              <button data-fault="none" aria-pressed="false">No fault</button>
+            </fieldset>
+            <label class="dp-field"><span id="operation-id-label">Operation key</span>
+              <input id="operation-id" type="text" maxlength="64" value="WORK-318" spellcheck="false">
+            </label>
+            <label class="dp-check"><input id="stable-key" type="checkbox" checked><span id="stable-label"></span></label>
+            <p id="key-warning" class="dp-warn" hidden></p>
+            <div class="dp-actions">
+              <button class="dp-btn dp-primary" id="primary">Send &amp; lose response</button>
+              <button class="dp-btn" id="retry-more" hidden>Retry again</button>
+              <button class="dp-btn" id="reset" aria-label="Reset experiment">Reset</button>
+            </div>
+            <p id="quick-result" class="dp-note" hidden></p>
+            <p class="dp-note" id="guidance"></p>
+            <div class="dp-stack" id="probe-setting" hidden>
+              <label class="dp-field" id="probe-field"><span id="probe-value-label"></span>
+                <input id="probe-value" type="text" maxlength="64" aria-describedby="probe-help">
+              </label>
+              <p id="probe-help" role="status" class="dp-note" hidden></p>
+              <button class="dp-btn dp-primary" id="probe">Test a changed payload</button>
+              <p id="probe-result" class="dp-block dp-err" hidden></p>
+              <a id="compare-link" href="#events" hidden>[compare fingerprints]</a>
+            </div>
+            <span class="sr-only" role="status" id="announcement" aria-live="polite" aria-atomic="true"></span>
           </div>
-          <button id="reset" class="text-button" type="button">
-            ↺ Reset experiment
-          </button>
-        </div>
-        <div class="config">
-          <label class="retry-setting">Scenario<select id="scenario"><option value="booking">Booking API</option><option value="webhook">Webhook delivery</option></select></label>
-          <fieldset>
-            <legend>01 · Place the fault</legend>
-            <div class="segments">
-              <button
-                class="selected"
-                type="button"
-                data-fault="after"
-                aria-pressed="true"
-              >
-                After commit</button
-              ><button type="button" data-fault="before" aria-pressed="false">
-                Before commit</button
-              ><button type="button" data-fault="none" aria-pressed="false">
-                No fault
-              </button>
+
+          <section class="dp-panel dp-result" aria-labelledby="request">
+            <div class="dp-cap dp-row">
+              <h2 id="request" class="dp-prompt"></h2>
+              <span id="run-status"></span>
             </div>
-          </fieldset>
-          <label class="retry-setting"
-            >02 · Retries per click<select id="retries">
-              <option value="1">1 retry</option>
-              <option value="2">2 retries</option>
-              <option value="3">3 retries</option>
-              <option value="5">5 retries</option>
-            </select></label
-          ><label class="retry-setting"
-            ><span id="operation-id-label">Operation key</span><input id="operation-id" type="text" maxlength="64" value="WORK-318" />
-          </label
-          ><label class="key-setting"
-            ><input id="stable-key" type="checkbox" checked /><span
-              ><span id="stable-label">Keep the same operation key</span><small
-                >Required for the fix to work</small
-              ></span
-            ></label
-          >
-        </div>
-        <div class="scenario-note" id="scenario-note">
-          The service commits a visit, then the response is dropped. The client
-          sees a timeout.
-        </div>
-        <div class="bench-grid">
-          <div class="trace-panel">
-            <div class="section-label">
-              <span>EXECUTION TRACE</span
-              ><span id="adapter-label" class="adapter"
-                >BASELINE / NO DEDUPLICATION</span
-              >
-            </div>
-            <div class="lane-head">
-              <span>CLIENT / RECEIVER EVENTS</span><span>ORDERED TRACE</span>
-            </div>
-            <ol
-              id="trace"
-              class="trace"
-              tabindex="0"
-              aria-label="Execution trace. Scroll to inspect all events"
-            >
-              <li class="empty-state">
-                <div class="empty-symbol" aria-hidden="true">⌁</div>
-                <h2>Meet the uncertainty window.</h2>
-                <p>
-                  Send one request and lose its response.<br />Then inspect what
-                  actually happened.
-                </p>
-                <div class="mini-flow" aria-hidden="true">
-                  <span>Request</span><i>→</i><span>Commit</span
-                  ><i class="broken">×</i><span>Response</span>
-                </div>
-              </li>
-            </ol>
-          </div>
-          <aside class="inspector" aria-label="Receiver state">
-            <div class="section-label">
-              <span>GROUND TRUTH</span><span class="small-tag">IN-MEMORY</span>
-            </div>
-            <div class="visit-count">
-              <strong id="visit-count">0</strong>
-              <div><span id="effect-label">visits committed</span><small id="intent-label">One intended booking</small></div>
-            </div>
-            <div id="state-callout" class="state-callout">
-              The receiver is empty. Start the experiment.
-            </div>
-            <dl class="booking">
-              <div>
-                <dt id="key-label">Operation</dt>
-                <dd id="fixture-key">WORK-318</dd>
-              </div>
-              <div>
-                <dt id="payload-label">Seeded request</dt>
-                <dd id="fixture-service">Boiler inspection</dd>
-              </div>
-              <div>
-                <dt id="time-label">Time window</dt>
-                <dd id="fixture-slot">09:30–10:00</dd>
-              </div>
+            <dl class="dp-kv dp-entry">
+              <dt id="key-label"></dt><dd id="fixture-key"></dd>
+              <dt id="payload-label"></dt><dd id="fixture-service"></dd>
+              <dt id="time-label"></dt><dd id="fixture-slot"></dd>
             </dl>
-            <div
-              id="visits"
-              class="visits"
-              aria-label="Committed visit records"
-            ></div>
-            <div id="receipts" aria-label="Stored receipts"></div>
-            <div class="checks">
-              <h3>Assertions against receiver state</h3>
-              <div>
-                <span id="completion-label">Client has a confirmed visit</span
-                ><strong id="completion" class="pending">NOT RUN</strong>
-              </div>
-              <div id="conflict-assertion" hidden>
-                <span id="conflict-label">Changed payload refused, original receipt and visit preserved</span
-                ><strong id="conflictRejected" class="pending">NOT RUN</strong>
-              </div>
-              <div>
-                <span id="uniqueness-label">Exactly one visit exists</span
-                ><strong id="uniqueness" class="pending">NOT RUN</strong>
-              </div>
+            <div class="dp-entry" id="path">
+              <div class="mini-flow" id="flow" aria-hidden="true"></div>
+              <p id="scenario-note" class="dp-note"></p>
             </div>
-          </aside>
-        </div>
-        <div class="action-bar">
-          <div id="guidance" class="guidance">
-            <span class="step-circle">1</span
-            ><span
-              ><strong>First, create the uncertainty.</strong
-              ><small>Send the booking through the selected fault.</small></span
-            >
+            <div class="dp-entry" id="outcome" hidden>
+              <strong id="adapter-label"></strong>
+              <p id="state-callout"></p>
+            </div>
+            <table class="dp-table" aria-label="Receiver comparison">
+              <thead><tr><th>Receiver</th><th>Attempts</th><th id="effect-label">Visits</th></tr></thead>
+              <tbody>
+                <tr id="baseline"><th scope="row">Baseline</th><td id="baseline-attempts"></td><td id="baseline-count"></td></tr>
+                <tr id="fixed"><th scope="row">Idempotent</th><td id="fixed-attempts"></td><td id="fixed-count"></td></tr>
+              </tbody>
+            </table>
+            <dl class="checks dp-entry">
+              <dt id="completion-label"></dt><dd id="completion"></dd>
+              <dt id="uniqueness-label"></dt><dd id="uniqueness"></dd>
+              <dt id="conflict-label"></dt><dd id="conflictRejected"></dd>
+            </dl>
+            <div class="dp-entry dp-row links">
+              <a href="#contract">[receiver contract]</a>
+              <a href="#events">[trace]</a>
+            </div>
+          </section>
+        </section>
+
+        <section id="events" tabindex="-1" class="dp-section dp-stack" aria-labelledby="trace-title">
+          <div class="dp-row heading">
+            <h2 class="dp-head" id="trace-title">Event trace</h2>
+            <button class="dp-btn" id="export" disabled>Evidence JSON</button>
           </div>
-          <div class="actions">
-            <button id="export" class="secondary" type="button" disabled>
-              ↓ Evidence JSON</button
-            ><button id="primary" class="primary" type="button">
-              Send request & lose response <span aria-hidden="true">→</span>
-            </button>
-          </div>
-        </div>
-        <div class="after-actions">
-          <button id="retry-more" class="text-button" type="button" hidden>
-            Retry again</button
-          ><label id="probe-setting" class="retry-setting" hidden
-            ><span id="probe-value-label">New time window</span><input id="probe-value" type="text" maxlength="64" />
-          </label
-          ><button id="probe" class="text-button" type="button" hidden>
-            Test a changed payload →</button
-          ><span id="probe-result"></span>
-        </div>
-        <div
-          id="announcement"
-          class="sr-only"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-        ></div>
-      </section>
-      <section
-        class="explanation"
-        id="contract"
-        aria-labelledby="contract-title"
-      >
-        <div>
-          <p class="eyebrow">THE FIX IS A RECEIVER CONTRACT</p>
-          <h2 id="contract-title">
-            Store a receipt for each operation.
-          </h2>
-          <p>
-            The receiver uses the operation key to find the stored receipt and
-            compares the fingerprint before returning the saved result.
-          </p>
-          <a
-            href="https://github.com/pappdavid/faultline"
-            >Inspect the source <span aria-hidden="true">→</span></a
-          >
-        </div>
-        <div class="contract-card">
-          <div class="contract-title">
-            <span class="contract-dot"></span> Atomic receiver model
-          </div>
-          <ol>
-            <li>
-              <span>01</span>
-              <div>
-                <strong>Look up the operation key</strong>
-                <p>Same key and payload? Return the saved result.</p>
-              </div>
-            </li>
-            <li>
-              <span>02</span>
-              <div>
-                <strong>Commit effect + receipt together</strong>
-                <p>Write both in the same receiver transition.</p>
-              </div>
-            </li>
-            <li>
-              <span>03</span>
-              <div>
-                <strong>Reject conflicting reuse</strong>
-                <p>Same key, different payload? Return 409.</p>
-              </div>
-            </li>
-          </ol>
-          <p class="contract-warning">
-            A new key means a new operation. The receiver cannot infer your
-            intent.
-          </p>
-        </div>
-      </section>
-      <section class="model-state" aria-label="Model state">
-        <strong>Browser execution</strong>
-        <p>
-          The browser runs each attempt and records its events. Evidence JSON
-          saves the trace, receipts and assertion results.
-        </p>
-        <p>
-          The fixed receiver commits the effect and receipt together. Reset
-          experiment clears the trace and receiver state.
-        </p>
-      </section>
-    </main>
-    <footer>
-      <span
-        >Faultline by <a href="https://davidpapp.dev/">David Papp</a></span
-      >
-    </footer>
-  </body>
+          <p class="dp-note" id="empty">Send the sample to record the first attempt.</p>
+          <ol class="dp-trace dp-panel" id="trace" tabindex="0" aria-label="Events in the current run" aria-live="polite" aria-relevant="additions" hidden></ol>
+        </section>
+
+        <section id="records" class="dp-section dp-stack" aria-labelledby="records-title" hidden>
+          <h2 class="dp-head" id="records-title">Receiver records</h2>
+          <table class="dp-table records">
+            <thead><tr><th id="record-type"></th><th id="record-key"></th></tr></thead>
+            <tbody id="visits"></tbody>
+          </table>
+          <div id="receipts" class="dp-stack"></div>
+        </section>
+
+        <section id="contract" tabindex="-1" class="dp-section dp-stack" aria-labelledby="contract-title">
+          <h2 class="dp-head" id="contract-title">Receiver contract</h2>
+          <table class="dp-table">
+            <thead><tr><th>Key and payload</th><th>Idempotent receiver</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">New key</th><td>Commit the change and its receipt together.</td></tr>
+              <tr><th scope="row">Same fingerprint</th><td>Return the stored result for that key.</td></tr>
+              <tr><th scope="row">Changed fingerprint</th><td>Return 409 and keep the original receipt.</td></tr>
+            </tbody>
+          </table>
+          <p class="dp-note">The browser simulates each attempt with fictional data. Reset clears the run. Evidence JSON saves the events, receipts and checks for both runs after replay.</p>
+        </section>
+      </div>
+    </div>
+    <footer class="dp-footer"><a href="./index.html" aria-label="Faultline home">[Faultline home]</a><a href="#workbench">[back to experiment]</a></footer>
+  </main>
+
+  <script>
+    const tabs = [...document.querySelectorAll('.dp-tab')];
+    document.querySelector('.dp-nav').addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const delta = {j: 1, k: -1, ArrowRight: 1, ArrowLeft: -1}[event.key];
+      if (!delta) return;
+      event.preventDefault();
+      tabs[(tabs.indexOf(event.target) + delta + tabs.length) % tabs.length].focus();
+    });
+
+    // Only the two gutters receive points. The shell stays opaque.
+    function drawGutters() {
+      const field = document.querySelector('.dp-gutters');
+      const width = document.documentElement.clientWidth;
+      const margin = (width - document.querySelector('.dp-shell').offsetWidth) / 2;
+      if (margin < 10) return;
+      const ctx = field.getContext('2d');
+      if (!ctx) return;
+      field.width = width;
+      field.height = Math.min(innerHeight, 1000);
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--dp-accent');
+      let seed = 41;
+      const samplePoint = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      for (let i = 0; i < margin * 8; i++) {
+        const x = samplePoint() * margin;
+        const y = i % 9 ? .5 + (samplePoint() + samplePoint() - 1) * .075 : samplePoint() * .52;
+        ctx.globalAlpha = (1 - x / margin) * (.08 + samplePoint() * .4);
+        ctx.fillRect(i % 2 ? x : width - x, y * field.height, 1.5, 1.5);
+      }
+    }
+    drawGutters();
+    addEventListener('resize', drawGutters);
+  </script>
+</body>
 </html>
