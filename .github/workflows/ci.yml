@@ -13,4 +13,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci
       - run: npm test
+      - run: npm run build
+      - run: |
+          npm start -- --bind 127.0.0.1 --directory dist &
+          CHROMIUM_PATH="$(command -v google-chrome)" npm run test:browser
