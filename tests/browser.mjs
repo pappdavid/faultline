@@ -119,9 +119,9 @@ export default async function checkDemo(page) {
     await test.reload();
   }
 
-  async function holdEnter(selector) {
+  async function holdEnter(selector, count = 3) {
     await el(selector).focus();
-    for (let i = 0; i < 3; i++) await test.keyboard.down('Enter');
+    for (let i = 0; i < count; i++) await test.keyboard.down('Enter');
     await test.keyboard.up('Enter');
   }
 
@@ -131,6 +131,11 @@ export default async function checkDemo(page) {
     await holdEnter('#probe');
     await equal('#run-status', '409 Conflict');
     await equal('#fixed-attempts', '7');
+    await el('#compare-link').click();
+    await holdEnter('.raw summary', 2);
+    check(await el('.raw[open]').count(), 'Held Enter should expand fingerprints only once');
+    await el('.raw summary').press('Enter');
+    check(!await el('.raw[open]').count(), 'A fresh press closes the fingerprints');
 
     const downloads = [];
     const collect = file => downloads.push(file);

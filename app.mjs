@@ -397,7 +397,7 @@ function repeatedActivation(event) {
 }
 
 $('#workbench').addEventListener('keydown', event => {
-  if (event.repeat && event.key === 'Enter' && event.target.tagName === 'BUTTON')
+  if (event.repeat && event.key === 'Enter' && event.target.matches('button, summary'))
     event.preventDefault();
 });
 
