@@ -80,19 +80,27 @@ function updateSettings() {
   if (pending) {
     $('#guidance').hidden = $('#probe-setting').hidden = $('#quick-result').hidden = true;
   }
-  if (!started) $('#primary').disabled = !!error;
+  $('#fixture-key').textContent = started ? state.config.operationId : error ? '—' : draft.operationId;
+  if (!started) {
+    $('#primary').disabled = !!error;
+    if (error) {
+      status($('#run-status'), 'warn', webhook ? 'Check ID' : 'Check key');
+    } else {
+      status($('#run-status'), 'info', 'Ready');
+    }
+  }
 }
 
 function changeSettings() {
   const draft = config();
-  if (!state.attempts && !inputError(operation.value, 'key')) {
+  if (!state.attempts) {
     const describeChange = draft.scenario !== state.config.scenario || draft.fault !== state.config.fault;
-    state = createRun(draft);
+    if (!inputError(operation.value, 'key')) state = createRun(draft);
     probeValue.value = changedValue(draft.scenario);
     const webhook = draft.scenario === 'webhook';
-    showSample(webhook);
+    showSample(webhook, draft);
     if (describeChange) $('#announcement').textContent = $('#scenario-note').textContent;
-    showActions(webhook, false, assertions(state));
+    showActions(webhook, false, assertions(state), draft);
   } else if (state.attempts && !editingKey) {
     showActions(state.config.scenario === 'webhook', !!baseline, assertions(state));
     $('#quick-result').hidden = false;
@@ -112,15 +120,14 @@ function status(el, tone, text) {
   el.replaceChildren(node('span', 'dp-dot'), node('span', '', text));
 }
 
-function showSample(webhook) {
-  const { scenario, fault, operationId } = state.config;
+function showSample(webhook, settings = state.config) {
+  const { scenario, fault } = settings;
   const fixture = fixtures[scenario];
   $('#effect-label').textContent = webhook ? 'Applied' : 'Visits';
   $('#completion-label').textContent = webhook ? 'Acknowledgement received' : 'Visit confirmed';
   $('#uniqueness-label').textContent = webhook ? 'Event applied once' : 'Exactly one visit';
   const key = webhook ? 'Event ID' : 'Operation key';
   $('#request').textContent = webhook ? 'Webhook delivery' : 'POST /visits';
-  $('#fixture-key').textContent = operationId;
   $('#fixture-service').textContent = fixture.service;
   $('#fixture-slot').textContent = fixture.slot;
   $('#probe-value-label').textContent = webhook ? 'New event type' : 'New time window';
@@ -211,8 +218,8 @@ function showOutcome(webhook, fixed, checks) {
     : `${$('#adapter-label').textContent}. ${message} ${comparison || effects}. Confirmation ${checks.completion ? 'passes' : 'fails'}. Uniqueness ${checks.uniqueness ? 'passes' : 'fails'}.`;
 }
 
-function showActions(webhook, fixed, checks) {
-  const { fault, retries, stableKey } = state.config;
+function showActions(webhook, fixed, checks, settings = state.config) {
+  const { fault, retries, stableKey } = settings;
   const ready = state.phase === 'ready';
   const retried = state.phase === 'retried';
   const primary = $('#primary');

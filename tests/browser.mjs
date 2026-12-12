@@ -69,7 +69,16 @@ export default async function checkDemo(page) {
       check(await key.inputValue() === invalid, 'Retain the complete input');
       check(await el('#primary').isDisabled() && await el('#key-error').isVisible(), 'Invalid operation key');
     }
+    await key.fill('');
+    await el('[data-fault=none]').click();
+    await equal('#primary', 'Send request');
+    await equal('#run-status', 'Check key');
+    await equal('#fixture-key', '—');
+    check(!await el('#flow .broken').count() && await el('#primary').isDisabled(), 'Invalid key with no fault');
     await el('#restore').click();
+    await equal('#run-status', 'Ready');
+    await equal('#fixture-key', 'WORK-318');
+    await el('[data-fault=after]').click();
     check(await key.inputValue() === 'WORK-318', 'Restore sample');
     await el('#primary').focus();
     for (let i = 0; i < 3; i++) await test.keyboard.down('Enter');
