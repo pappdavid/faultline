@@ -160,6 +160,43 @@ export default async function checkDemo(page) {
     await test.reload();
   }
 
+  async function checkExpandedValues() {
+    const visible = await el('.raw').evaluate(async details => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const pane = details.closest('#trace').getBoundingClientRect();
+      const bounds = details.getBoundingClientRect();
+      return details.open && bounds.top >= pane.top && bounds.bottom <= pane.bottom;
+    });
+    check(visible, 'Expanded values are clipped by the trace');
+  }
+
+  async function checkFingerprintLayout(width) {
+    for (let i = 0; i < 3; i++) await el('#primary').click();
+    await el('#probe').click();
+    await el('#compare-link').click();
+    await el('.raw summary').click();
+    await checkExpandedValues();
+    const lines = await el('.fingerprint code').evaluateAll(nodes => nodes.map(code => {
+      const label = code.previousElementSibling;
+      return {
+        width: code.clientWidth,
+        overflows: code.scrollWidth > code.clientWidth,
+        focusable: code.tabIndex === 0,
+        cue: code.parentElement.classList.contains('scrollable'),
+        wraps: label.offsetHeight > parseFloat(getComputedStyle(label).lineHeight) + 1
+      };
+    }));
+    check(lines.length === 6, 'Three requests, two compared fingerprints and a receipt');
+    for (const line of lines) {
+      if (width === 1280) {
+        check(line.width >= 434 && !line.overflows, 'Default booking needs scrolling at ' + line.width + 'px');
+      }
+      check(line.focusable === line.overflows && line.cue === line.overflows, 'Only overflow needs focus and a cue');
+      check(!line.wraps, 'Fingerprint cue stays on one line');
+    }
+    await test.reload();
+  }
+
   async function checkRunChanges() {
     const key = el('#operation-id');
     for (const invalid of ['', '   ', '\u200b'.repeat(5), 'A'.repeat(65)]) {
@@ -254,6 +291,7 @@ export default async function checkDemo(page) {
       check(await el('#workbench:focus').count(), 'Skip link focus');
       await checkInvalidKeyReset();
       await checkPreviewAnnouncements();
+      await checkFingerprintLayout(width);
       await checkEvidenceControls();
       await checkRunChanges();
       for (const [fault, count] of [['before', '0'], ['none', '1'], ['after', '1']]) {
@@ -347,15 +385,22 @@ export default async function checkDemo(page) {
         await test.keyboard.press('Tab');
         check(await el('#trace .conflict summary:focus').count(), 'Raw comparison follows heading');
         await test.keyboard.press('Enter');
+        await checkExpandedValues();
         const code = el('#trace .conflict code').last();
         await test.waitForFunction(() => {
           const line = document.querySelector('.conflict code:last-of-type');
           return line.scrollWidth <= line.clientWidth || line.tabIndex === 0;
         });
+        check(await code.evaluate(line => {
+          const label = line.previousElementSibling;
+          return label.offsetHeight <= parseFloat(getComputedStyle(label).lineHeight) + 1;
+        }), 'Long fingerprint cue fits on one line');
         if (await code.evaluate(line => line.scrollWidth > line.clientWidth)) {
           await code.focus();
           await test.keyboard.press('End');
           await test.waitForFunction(() => document.activeElement.scrollLeft > 0);
+          await test.keyboard.press('Home');
+          await test.waitForFunction(() => document.activeElement.scrollLeft === 0);
         }
         await checkWidth('fingerprints');
         const { baseline, current } = await exportRun();

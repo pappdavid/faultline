@@ -270,6 +270,9 @@ function comparison(event) {
   values.append(node('dt', '', 'Stored'), node('dd', '', stored),
     node('dt', '', 'Incoming'), node('dd', '', incoming));
   const raw = node('details', 'raw');
+  raw.addEventListener('toggle', () => {
+    if (raw.open) raw.scrollIntoView({ block: 'nearest' });
+  });
   raw.append(node('summary', '', 'Raw fingerprints'),
     fingerprintLine('Stored fingerprint', event.storedFingerprint),
     fingerprintLine('Incoming fingerprint', event.fingerprint));
