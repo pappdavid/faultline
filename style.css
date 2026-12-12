@@ -1,5 +1,5 @@
 .dp-demo { --control-border: #697381; }
-.phone-runtime { display: none; }
+.phone-runtime, .short-runtime { display: none; }
 .sr-only, .skip:not(:focus) {
   position: absolute;
   width: 1px;
@@ -216,4 +216,11 @@
 @media (max-width: 480px) {
   .dp-links a { min-height: 32px; }
   .dp-titlebar { padding-block: 9px; }
+}
+
+#quick-result { text-wrap: balance; }
+#probe-result { padding-block: 8px; }
+@media (max-width: 380px) {
+  .long-runtime { display: none; }
+  .short-runtime { display: inline; }
 }

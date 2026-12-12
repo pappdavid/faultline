@@ -58,9 +58,9 @@
           <div class="dp-stack">
             <div class="dp-row heading">
               <h1 class="dp-title" id="name">Faultline</h1>
-              <span class="phone-runtime">JavaScript / browser</span>
+              <span class="phone-runtime"><span class="long-runtime">JavaScript</span><span class="short-runtime">JS</span> / browser</span>
             </div>
-            <p class="dp-lead"><span class="dp-prompt" aria-hidden="true">&gt; </span>Retry a fictional booking or webhook. Check for duplicate records.</p>
+            <p class="dp-lead"><span class="dp-prompt" aria-hidden="true">&gt; </span>Retry a fictional booking or webhook. Find duplicate records.</p>
             <div class="settings">
               <label class="dp-field">Scenario
                 <select id="scenario">
@@ -163,7 +163,7 @@
         <section hidden id="events" tabindex="-1" class="dp-section dp-stack" aria-labelledby="trace-title">
           <div class="dp-row heading">
             <h2 class="dp-head" id="trace-title">Event trace</h2>
-            <button class="dp-btn" id="export" disabled>Evidence JSON</button>
+            <button class="dp-btn" id="export" title="Save events, receipts and checks" disabled>Evidence JSON</button>
           </div>
           <div class="dp-row heading" id="evidence-select" hidden>
             <div class="dp-segment" role="group" aria-label="Receiver evidence">

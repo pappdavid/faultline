@@ -86,10 +86,12 @@ function updateSettings() {
 function changeSettings() {
   const draft = config();
   if (!state.attempts && !inputError(operation.value, 'key')) {
+    const describeChange = draft.scenario !== state.config.scenario || draft.fault !== state.config.fault;
     state = createRun(draft);
     probeValue.value = changedValue(draft.scenario);
     const webhook = draft.scenario === 'webhook';
     showSample(webhook);
+    if (describeChange) $('#announcement').textContent = $('#scenario-note').textContent;
     showActions(webhook, false, assertions(state));
   } else if (state.attempts && !editingKey) {
     showActions(state.config.scenario === 'webhook', !!baseline, assertions(state));
@@ -391,8 +393,7 @@ $('#primary').addEventListener('click', event => {
   if (state.phase === 'ready') {
     state = sendFirst(createRun(config()));
     operation.value = state.config.operationId;
-  }
-  else if (state.phase === 'sent') state = retry(state);
+  } else if (state.phase === 'sent') state = retry(state);
   else if (state.config.adapter === 'baseline') {
     baseline = structuredClone(state);
     state = replayFixed(state);
