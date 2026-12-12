@@ -62,6 +62,63 @@ export default async function checkDemo(page) {
     }
   }
 
+  async function checkInvalidKeyReset() {
+    // Visit every directed transition between the three drop points.
+    for (const scenario of ['booking', 'webhook']) {
+      await el('#scenario').selectOption(scenario);
+      const key = scenario === 'booking' ? 'BOOK-CUSTOM' : 'EVT-CUSTOM';
+      await el('#operation-id').fill(key);
+      for (const fault of ['none', 'before', 'after', 'before', 'none', 'after']) {
+        await el('#operation-id').fill('');
+        await el('[data-fault=' + fault + ']').click();
+        const note = await el('#scenario-note').textContent();
+        const label = await el('#primary').textContent();
+        const flow = await el('#flow').textContent();
+        await el('#reset').press('Enter');
+        await equal('#scenario-note', note);
+        await equal('#primary', label);
+        await equal('#flow', flow);
+        await equal('#fixture-key', key);
+        check(await el('[aria-pressed=true][data-fault=' + fault + ']').count(), 'Keep visible fault');
+        check((await el('#announcement').textContent()).includes(note), 'Reset announces the selected fault');
+        await el('#primary').click();
+        await equal('#baseline-count', fault === 'before' ? '0' : '1');
+        await equal('#completion', fault === 'none' ? 'PASS' : 'FAIL');
+        await el('#reset').click();
+      }
+    }
+    await el('#scenario').selectOption('booking');
+    await el('#operation-id').fill('x'.repeat(65));
+    await el('#retries').selectOption('3');
+    await el('#stable-key').uncheck();
+    await el('#reset').click();
+    check(await el('#key-warning').isVisible(), 'Keep changing keys on reset');
+    await el('#primary').click();
+    await equal('#primary', 'Retry 3 times');
+    await el('#primary').click();
+    await equal('#baseline-count', '4');
+    check((await el('#visits').textContent()).includes('-retry-'), 'Apply changing keys');
+    await test.reload();
+  }
+
+  async function checkPreviewAnnouncements() {
+    for (const scenario of ['booking', 'webhook']) {
+      await el('#scenario').selectOption(scenario);
+      await el('#operation-id').fill(scenario === 'booking' ? '' : '\u200b');
+      for (const fault of ['before', 'after', 'none', 'after']) {
+        await el('[data-fault=' + fault + ']').press('Enter');
+        const note = await el('#scenario-note').textContent();
+        const speech = await el('#announcement').textContent();
+        check(speech.includes(note), 'Expected announcement for ' + note + ' Got ' + speech);
+        check(await el('#primary').isDisabled(), 'Fault changes keep invalid input blocked');
+      }
+      await el('#restore').click();
+      await equal('#run-status', 'Ready');
+      check((await el('#announcement').textContent()).includes('Ready'), 'Restore announces readiness');
+    }
+    await test.reload();
+  }
+
   async function checkRunChanges() {
     const key = el('#operation-id');
     for (const invalid of ['', '   ', '\u200b'.repeat(5), 'A'.repeat(65)]) {
@@ -156,6 +213,8 @@ export default async function checkDemo(page) {
       await test.keyboard.press('Tab');
       await test.keyboard.press('Enter');
       check(await el('#workbench:focus').count(), 'Skip link focus');
+      await checkInvalidKeyReset();
+      await checkPreviewAnnouncements();
       await checkRunChanges();
       for (const [fault, count] of [['before', '0'], ['none', '1'], ['after', '1']]) {
         await el('[data-fault="' + fault + '"]').tap();

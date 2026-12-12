@@ -23,7 +23,7 @@ Select **Webhook delivery** to simulate a missing acknowledgement. Set the **Eve
 
 Switch between **Baseline** and **Idempotent** above the trace to inspect each receiver’s events and records. **First**, **Latest** and **Conflict** jump to specific events. After a refusal, **compare fingerprints** shows the stored and incoming values. Expand **Raw fingerprints** for the serialized payloads. Retrying the original request updates the current status and keeps the refusal in its attempt.
 
-Keys, event IDs and replacements accept up to 64 characters. **Restore sample** puts back the example ID. Sending locks the ID. Use **Change key for new run** or **Change ID for new run** to edit it. Pending settings keep the existing export available until **Start new run**. **Cancel** returns to the previous settings. **Reset** clears the run.
+Keys, event IDs and replacements accept up to 64 characters. **Restore sample** puts back the example ID. Sending locks the ID. Use **Change key for new run** or **Change ID for new run** to edit it. Pending settings keep the existing export available until **Start new run**. **Cancel** returns to the previous settings. **Reset** clears the run and keeps the selected settings. If the key is invalid, Reset restores the last valid key.
 
 ## Run it
 
