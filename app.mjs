@@ -386,6 +386,11 @@ function repeatedActivation(event) {
   return repeated;
 }
 
+$('#experiment').addEventListener('keydown', event => {
+  if (event.repeat && event.key === 'Enter' && event.target.tagName === 'BUTTON')
+    event.preventDefault();
+});
+
 $('#primary').addEventListener('click', event => {
   if (repeatedActivation(event)) return;
   const moveFocus =

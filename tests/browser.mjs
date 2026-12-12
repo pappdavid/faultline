@@ -71,6 +71,17 @@ export default async function checkDemo(page) {
     }
     await el('#restore').click();
     check(await key.inputValue() === 'WORK-318', 'Restore sample');
+    await el('#primary').focus();
+    for (let i = 0; i < 3; i++) await test.keyboard.down('Enter');
+    await test.keyboard.up('Enter');
+    await equal('#run-status', 'Timeout');
+    await equal('#baseline-attempts', '1');
+    await test.keyboard.press('Enter');
+    await equal('#baseline-attempts', '2');
+    await test.keyboard.press('Enter');
+    await equal('#fixed-count', '1');
+    await el('#reset').click();
+
     const before = await el('#reset').boundingBox();
     for (const clickCount of [2, 3]) {
       await el('#primary').click({ clickCount, position: { x: 16, y: 16 } });
