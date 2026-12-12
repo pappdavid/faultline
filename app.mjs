@@ -368,8 +368,12 @@ $('#trace').addEventListener('scroll', updateRange);
 $('#first').addEventListener('click', () => jumpTo($('#trace').firstElementChild));
 $('#latest').addEventListener('click', () => jumpTo($('#trace').lastElementChild));
 $('#jump-conflict').addEventListener('click', () => jumpTo($('#trace .conflict')));
-$('#view-baseline').addEventListener('click', () => showEvidence(baseline));
-$('#view-fixed').addEventListener('click', () => showEvidence(state));
+$('#view-baseline').addEventListener('click', () => {
+  if ($('#trace').dataset.adapter !== 'baseline') showEvidence(baseline);
+});
+$('#view-fixed').addEventListener('click', () => {
+  if ($('#trace').dataset.adapter !== 'fixed') showEvidence(state);
+});
 
 function render() {
   const fixed = state.config.adapter === 'fixed';
@@ -389,7 +393,7 @@ function repeatedActivation(event) {
   return repeated;
 }
 
-$('#experiment').addEventListener('keydown', event => {
+$('#workbench').addEventListener('keydown', event => {
   if (event.repeat && event.key === 'Enter' && event.target.tagName === 'BUTTON')
     event.preventDefault();
 });

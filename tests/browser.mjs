@@ -119,6 +119,47 @@ export default async function checkDemo(page) {
     await test.reload();
   }
 
+  async function holdEnter(selector) {
+    await el(selector).focus();
+    for (let i = 0; i < 3; i++) await test.keyboard.down('Enter');
+    await test.keyboard.up('Enter');
+  }
+
+  async function checkEvidenceControls() {
+    await el('#retries').selectOption('5');
+    for (let i = 0; i < 3; i++) await el('#primary').click();
+    await holdEnter('#probe');
+    await equal('#run-status', '409 Conflict');
+    await equal('#fixed-attempts', '7');
+
+    const downloads = [];
+    const collect = file => downloads.push(file);
+    test.on('download', collect);
+    const saved = test.waitForEvent('download');
+    await holdEnter('#export');
+    check(await (await saved).failure() === null, 'Keyboard download completed');
+    test.off('download', collect);
+    check(downloads.length === 1, 'Held Enter saved ' + downloads.length + ' files');
+
+    for (const receiver of ['baseline', 'fixed']) {
+      const selector = '#view-' + receiver;
+      await el(selector).click();
+      await el('#first').click();
+      const position = await el('#trace').evaluate(e => e.scrollTop);
+      await el('#change-key').click();
+      await el('#operation-id').fill('');
+      await el('[data-fault=before]').click();
+      await holdEnter('#cancel');
+      check(await el('#pending').isHidden(), 'Held Enter cancels once');
+      check(await el(selector).getAttribute('aria-pressed') === 'true', 'Cancel keeps receiver');
+      await equal('#run-status', '409 Conflict');
+      check(await el('#trace').evaluate(e => e.scrollTop) === position, 'Cancel keeps first event');
+      await el(selector).press('Enter');
+      check(await el('#trace').evaluate(e => e.scrollTop) === position, 'Reselecting ' + receiver + ' moved the trace');
+    }
+    await test.reload();
+  }
+
   async function checkRunChanges() {
     const key = el('#operation-id');
     for (const invalid of ['', '   ', '\u200b'.repeat(5), 'A'.repeat(65)]) {
@@ -137,9 +178,7 @@ export default async function checkDemo(page) {
     await equal('#fixture-key', 'WORK-318');
     await el('[data-fault=after]').click();
     check(await key.inputValue() === 'WORK-318', 'Restore sample');
-    await el('#primary').focus();
-    for (let i = 0; i < 3; i++) await test.keyboard.down('Enter');
-    await test.keyboard.up('Enter');
+    await holdEnter('#primary');
     await equal('#run-status', 'Timeout');
     await equal('#baseline-attempts', '1');
     await test.keyboard.press('Enter');
@@ -215,6 +254,7 @@ export default async function checkDemo(page) {
       check(await el('#workbench:focus').count(), 'Skip link focus');
       await checkInvalidKeyReset();
       await checkPreviewAnnouncements();
+      await checkEvidenceControls();
       await checkRunChanges();
       for (const [fault, count] of [['before', '0'], ['none', '1'], ['after', '1']]) {
         await el('[data-fault="' + fault + '"]').tap();
