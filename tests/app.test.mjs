@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { readFile } from 'node:fs/promises';
+
 // A small DOM harness for the standalone module.
 async function setup() {
   const elements = new Map();
@@ -13,31 +15,6 @@ async function setup() {
         return faults.find(
           (item) => item.attributes['aria-pressed'] === 'true'
         );
-      if (selector === '#trace .empty-state')
-        return (
-          elements
-            .get('#trace')
-            .children.find((item) => item.className === 'empty-state') || null
-        );
-      if (selector === '#trace .empty-state .mini-flow')
-        return (
-          elements
-            .get('#trace')
-            .children.find((item) => item.className === 'empty-state')
-            ?.children.find((item) => item.className === 'mini-flow') || null
-        );
-      if (
-        selector === '#trace .empty-state h2' ||
-        selector === '#trace .empty-state p'
-      ) {
-        const tag = selector.endsWith('h2') ? 'H2' : 'P';
-        return (
-          elements
-            .get('#trace')
-            .children.find((item) => item.className === 'empty-state')
-            ?.children.find((item) => item.tagName === tag) || null
-        );
-      }
       return elements.get(selector) || null;
     },
     querySelectorAll(selector) {
@@ -77,13 +54,6 @@ async function setup() {
     setAttribute(name, value) {
       this.attributes[name] = value;
     }
-    cloneNode(deep) {
-      const e = new Element(this.tagName);
-      e.className = this.className;
-      e._text = this._text;
-      if (deep) e.children = this.children.map((c) => c.cloneNode(true));
-      return e;
-    }
     replaceChildren(...nodes) {
       this._text = '';
       this.children = nodes;
@@ -104,48 +74,11 @@ async function setup() {
       this.listeners.click?.();
     }
   }
-  const ids = [
-    'key-label', 'payload-label', 'time-label', 'stable-label',
-    'operation-id', 'operation-id-label', 'probe-setting', 'probe-value', 'probe-value-label',
-    'trace',
-    'scenario', 'workbench-title', 'effect-label', 'intent-label', 'fixture-key', 'fixture-service', 'fixture-slot', 'completion-label', 'uniqueness-label',
-    'stable-key',
-    'retries',
-    'scenario-note',
-    'adapter-label',
-    'visit-count',
-    'state-callout',
-    'visits',
-    'receipts',
-    'conflict-assertion',
-    'conflict-label',
-    'conflictRejected',
-    'completion',
-    'uniqueness',
-    'primary',
-    'guidance',
-    'export',
-    'retry-more',
-    'probe',
-    'probe-result',
-    'announcement',
-    'reset'
-  ];
-  for (const id of ids) elements.set(`#${id}`, new Element());
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  for (const [, id] of html.matchAll(/ id="([^"]+)"/g)) elements.set('#' + id, new Element());
   elements.get('#scenario').value = 'booking';
   elements.get('#stable-key').checked = true;
   elements.get('#retries').value = '1';
-  const empty = new Element('li');
-  empty.className = 'empty-state';
-  const heading = new Element('h2');
-  heading.textContent = 'Meet the uncertainty window.';
-  const description = new Element('p');
-  description.textContent = 'Send one request and lose its response.';
-  const flow = new Element('div');
-  flow.className = 'mini-flow';
-  flow.textContent = 'Request → Commit × Response';
-  empty.append(heading, description, flow);
-  elements.get('#trace').children = [empty];
   const faults = ['after', 'before', 'none'].map((name) => {
     const e = new Element('button');
     e.dataset.fault = name;
@@ -160,7 +93,7 @@ async function setup() {
 test('no-fault send confirms the first visit and resending creates a duplicate', async () => {
   const { elements, faults } = await setup();
   faults[2].click();
-  assert.doesNotMatch(elements.get('#trace').textContent, /lose its response/i);
+  assert.doesNotMatch(elements.get('#scenario-note').textContent, /lose its response/i);
   assert.doesNotMatch(elements.get('#guidance').textContent, /uncertainty/i);
   const primary = elements.get('#primary');
   primary.click();
@@ -189,8 +122,8 @@ test('fixed replay and conflict keep focus usable and announce the conflict', as
 });
 
 test('fault controls move the break in the diagram and reset the run', async () => {
-  const { document, elements, faults } = await setup();
-  const flow = () => document.querySelector('#trace .empty-state .mini-flow').children;
+  const { elements, faults } = await setup();
+  const flow = () => elements.get('#flow').children;
   assert.equal(flow().findIndex((step) => step.className === 'broken'), 3);
   const primary = elements.get('#primary');
   primary.click();
@@ -217,7 +150,7 @@ test('attempts and receipts show compared fingerprints and conflict assertion', 
   primary.click(); primary.click(); primary.click();
   assert.match(elements.get('#trace').textContent, /Operation key: WORK-619.*Payload fingerprint:/);
   assert.match(elements.get('#receipts').textContent, /WORK-619.*Fingerprint:/);
-  assert.equal(elements.get('#effect-label').textContent, 'visit committed');
+  assert.equal(elements.get('#effect-label').textContent, 'Visits');
   const value = elements.get('#probe-value');
   assert.equal(elements.get('#probe-setting').hidden, false);
   value.value = '09:30–10:00';
@@ -286,38 +219,42 @@ test('webhook scenario displays duplicate delivery and fixed replay', async () =
   primary.click();
   assert.match(elements.get('#trace').textContent, /Acknowledgement lost/);
   primary.click();
-  assert.equal(elements.get('#visit-count').textContent, '2');
+  assert.equal(elements.get('#baseline-count').textContent, '2');
   assert.equal(elements.get('#uniqueness').textContent, 'FAIL');
   primary.click();
-  assert.equal(elements.get('#visit-count').textContent, '1');
+  assert.equal(elements.get('#fixed-count').textContent, '1');
+  assert.equal(elements.get('#baseline-count').textContent, '2');
+  assert.equal(elements.get('#fixed-attempts').textContent, '2');
+  assert.equal(elements.get('#baseline-attempts').textContent, '2');
+  assert.equal(elements.get('#trace').children.length, 6);
   assert.equal(elements.get('#uniqueness').textContent, 'PASS');
   assert.match(elements.get('#receipts').textContent, /EVT-619/);
   assert.equal(elements.get('#key-label').textContent, 'Event ID');
-  assert.match(elements.get('#trace').textContent, /Event ID \(operation key\): EVT-619/);
+  assert.match(elements.get('#trace').textContent, /Event ID: EVT-619/);
   assert.match(elements.get('#announcement').textContent, /1 event application\./);
   elements.get('#probe').click();
   assert.equal(elements.get('#conflictRejected').textContent, 'PASS');
   assert.match(elements.get('#probe-result').textContent, /Original event application preserved/);
-  assert.match(elements.get('#conflict-label').textContent, /original acknowledgement and event application preserved/i);
+  assert.match(elements.get('#conflict-label').textContent, /original application kept/i);
   assert.match(elements.get('#announcement').textContent, /Original event application preserved/);
   scenario.value = 'booking'; scenario.listeners.change();
   assert.equal(elements.get('#key-label').textContent, 'Operation');
-  assert.equal(elements.get('#visit-count').textContent, '0');
+  assert.equal(elements.get('#baseline-count').textContent, '0');
   assert.equal(elements.get('#receipts').textContent, '');
   assert.equal(elements.get('#conflict-assertion').hidden, true);
 });
 
 test('webhook guidance describes each fault and changed event IDs', async () => {
-  const { elements, faults, document } = await setup();
+  const { elements, faults } = await setup();
   elements.get('#scenario').value = 'webhook';
   elements.get('#scenario').listeners.change();
-  assert.match(document.querySelector('#trace .empty-state .mini-flow').textContent, /Delivery.*Apply event.*×.*Acknowledgement/);
+  assert.match(elements.get('#flow').textContent, /Delivery.*Apply event.*×.*Acknowledgement/);
   faults[1].click();
   assert.match(elements.get('#scenario-note').textContent, /delivery is lost/i);
-  assert.match(document.querySelector('#trace .empty-state .mini-flow').textContent, /Delivery.*×.*Receiver/);
+  assert.match(elements.get('#flow').textContent, /Delivery.*×.*Receiver/);
   faults[2].click();
   assert.match(elements.get('#scenario-note').textContent, /acknowledgement both arrive/);
-  assert.match(document.querySelector('#trace .empty-state .mini-flow').textContent, /Delivery.*→.*Apply event.*→.*Acknowledgement/);
+  assert.match(elements.get('#flow').textContent, /Delivery.*→.*Apply event.*→.*Acknowledgement/);
   elements.get('#stable-key').checked = false;
   elements.get('#stable-key').listeners.change();
   const primary = elements.get('#primary');
