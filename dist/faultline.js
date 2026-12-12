@@ -212,8 +212,9 @@
     $("#probe-help").textContent = error;
     probeValue.setAttribute("aria-invalid", String(!!error));
   }
-  function reset(settings = config()) {
-    state = createRun(settings);
+  function reset() {
+    if (inputError(operation.value, "key")) operation.value = state.config.operationId;
+    state = createRun(config());
     operation.value = state.config.operationId;
     probeValue.value = changedValue(state.config.scenario);
     baseline = null;
@@ -221,8 +222,7 @@
     lastTap = -Infinity;
     render();
   }
-  function updateSettings() {
-    const draft = config();
+  function updateSettings(draft = config()) {
     const webhook = draft.scenario === "webhook";
     const name = webhook ? "event ID" : "operation key";
     const error = inputError(operation.value, name);
@@ -249,28 +249,25 @@
     $("#fixture-key").textContent = started ? state.config.operationId : error ? "\u2014" : draft.operationId;
     if (!started) {
       $("#primary").disabled = !!error;
-      if (error) {
-        status($("#run-status"), "warn", webhook ? "Check ID" : "Check key");
-      } else {
-        status($("#run-status"), "info", "Ready");
-      }
+      const label = error ? webhook ? "Check ID" : "Check key" : "Ready";
+      status($("#run-status"), error ? "warn" : "info", label);
+      const preview = label + ". " + $("#scenario-note").textContent;
+      if ($("#announcement").textContent !== preview) $("#announcement").textContent = preview;
     }
   }
   function changeSettings() {
     const draft = config();
     if (!state.attempts) {
-      const describeChange = draft.scenario !== state.config.scenario || draft.fault !== state.config.fault;
       if (!inputError(operation.value, "key")) state = createRun(draft);
       probeValue.value = changedValue(draft.scenario);
       const webhook = draft.scenario === "webhook";
       showSample(webhook, draft);
-      if (describeChange) $("#announcement").textContent = $("#scenario-note").textContent;
       showActions(webhook, false, assertions(state), draft);
-    } else if (state.attempts && !editingKey) {
+    } else if (!editingKey) {
       showActions(state.config.scenario === "webhook", !!baseline, assertions(state));
       $("#quick-result").hidden = false;
     }
-    updateSettings();
+    updateSettings(draft);
   }
   function node(tag, className = "", text = "") {
     const el = document.createElement(tag);
@@ -364,7 +361,7 @@
       if (attempts) status($("#" + key), pass ? "ok" : "err", pass ? "PASS" : "FAIL");
       else status($("#" + key), "pending", "Not run");
     }
-    $("#announcement").textContent = !attempts ? "Ready. " + $("#scenario-note").textContent : `${$("#adapter-label").textContent}. ${message} ${comparison2 || effects}. Confirmation ${checks.completion ? "passes" : "fails"}. Uniqueness ${checks.uniqueness ? "passes" : "fails"}.`;
+    if (attempts) $("#announcement").textContent = `${$("#adapter-label").textContent}. ${message} ${comparison2 || effects}. Confirmation ${checks.completion ? "passes" : "fails"}. Uniqueness ${checks.uniqueness ? "passes" : "fails"}.`;
   }
   function showActions(webhook, fixed, checks, settings = state.config) {
     const { fault, retries, stableKey } = settings;
@@ -419,6 +416,9 @@
       node("dd", "", incoming)
     );
     const raw = node("details", "raw");
+    raw.addEventListener("toggle", () => {
+      if (raw.open) raw.scrollIntoView({ block: "nearest" });
+    });
     raw.append(
       node("summary", "", "Raw fingerprints"),
       fingerprintLine("Stored fingerprint", event2.storedFingerprint),
@@ -517,8 +517,12 @@
   $("#first").addEventListener("click", () => jumpTo($("#trace").firstElementChild));
   $("#latest").addEventListener("click", () => jumpTo($("#trace").lastElementChild));
   $("#jump-conflict").addEventListener("click", () => jumpTo($("#trace .conflict")));
-  $("#view-baseline").addEventListener("click", () => showEvidence(baseline));
-  $("#view-fixed").addEventListener("click", () => showEvidence(state));
+  $("#view-baseline").addEventListener("click", () => {
+    if ($("#trace").dataset.adapter !== "baseline") showEvidence(baseline);
+  });
+  $("#view-fixed").addEventListener("click", () => {
+    if ($("#trace").dataset.adapter !== "fixed") showEvidence(state);
+  });
   function render() {
     const fixed = state.config.adapter === "fixed";
     const webhook = state.config.scenario === "webhook";
@@ -527,7 +531,7 @@
     showOutcome(webhook, fixed, checks);
     showActions(webhook, fixed, checks);
     showEvidence(state);
-    updateSettings();
+    updateSettings(state.config);
   }
   var lastTap = -Infinity;
   function repeatedActivation(event2) {
@@ -536,8 +540,8 @@
     lastTap = event2.timeStamp;
     return repeated;
   }
-  $("#experiment").addEventListener("keydown", (event2) => {
-    if (event2.repeat && event2.key === "Enter" && event2.target.tagName === "BUTTON")
+  $("#workbench").addEventListener("keydown", (event2) => {
+    if (event2.repeat && event2.key === "Enter" && event2.target.matches("button, summary"))
       event2.preventDefault();
   });
   $("#primary").addEventListener("click", (event2) => {
@@ -574,7 +578,7 @@
     for (const button of document.querySelectorAll("[data-fault]"))
       button.setAttribute("aria-pressed", String(button.dataset.fault === fault));
   }
-  $("#reset").addEventListener("click", () => reset({ ...state.config, adapter: "baseline" }));
+  $("#reset").addEventListener("click", reset);
   $("#change-key").addEventListener("click", () => {
     editingKey = true;
     updateSettings();
@@ -637,4 +641,4 @@
   $("#startup").hidden = true;
   $("#revision").hidden = false;
 })();
-document.getElementById('build').textContent = 'c1f3524';
+document.getElementById('build').textContent = 'af4e203';
