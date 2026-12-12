@@ -153,12 +153,14 @@ test('attempts and receipts show compared fingerprints and conflict assertion', 
   assert.equal(elements.get('#effect-label').textContent, 'Visits');
   const value = elements.get('#probe-value');
   assert.equal(elements.get('#probe-setting').hidden, false);
+  assert.equal(elements.get('#probe-value-label').textContent, 'New time window');
   value.value = '09:30–10:00';
   value.listeners.input();
   assert.equal(elements.get('#probe').disabled, true);
   value.value = '15:30–16:00';
   value.listeners.input();
   elements.get('#probe').click();
+  assert.match(elements.get('#probe-result').textContent, /09:30–10:00 → 15:30–16:00/);
   assert.match(elements.get('#trace').textContent, /Stored fingerprint:.*09:30.*Incoming fingerprint:.*15:30/);
   assert.equal(elements.get('#conflictRejected').textContent, 'PASS');
 });

@@ -52,7 +52,7 @@
         <section class="dp-grid" aria-labelledby="name">
           <div class="dp-stack">
             <h1 class="dp-title" id="name">Faultline</h1>
-            <p class="dp-lead"><span class="dp-prompt" aria-hidden="true">&gt; </span>Simulate retries. See when one booking or webhook turns into two records.</p>
+            <p class="dp-lead"><span class="dp-prompt" aria-hidden="true">&gt; </span>Retry a simulated booking or webhook. Check for duplicate records.</p>
             <div class="settings">
               <label class="dp-field">Scenario
                 <select id="scenario">
@@ -60,7 +60,7 @@
                   <option value="webhook">Webhook delivery</option>
                 </select>
               </label>
-              <label class="dp-field">Retries per click
+              <label class="dp-field">Retry batch
                 <select id="retries">
                   <option value="1">1 retry</option>
                   <option value="2">2 retries</option>
@@ -88,12 +88,13 @@
             <p id="quick-result" class="dp-note" hidden></p>
             <p class="dp-note" id="guidance"></p>
             <div class="dp-stack" id="probe-setting" hidden>
-              <label class="dp-field"><span id="probe-value-label"></span>
+              <label class="dp-field" id="probe-field"><span id="probe-value-label"></span>
                 <input id="probe-value" type="text" maxlength="64" aria-describedby="probe-help">
               </label>
-              <p id="probe-help" class="dp-note" hidden></p>
-              <div><button class="dp-btn dp-primary" id="probe">Test a changed payload</button></div>
+              <p id="probe-help" role="status" class="dp-note" hidden></p>
+              <button class="dp-btn dp-primary" id="probe">Test a changed payload</button>
               <p id="probe-result" class="dp-block dp-err" hidden></p>
+              <a id="compare-link" href="#events" hidden>[compare fingerprints]</a>
             </div>
             <span class="sr-only" role="status" id="announcement" aria-live="polite" aria-atomic="true"></span>
           </div>

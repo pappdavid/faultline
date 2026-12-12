@@ -62,6 +62,7 @@ function showSample(webhook) {
   $('#fixture-key').textContent = operationId;
   $('#fixture-service').textContent = fixture.service;
   $('#fixture-slot').textContent = fixture.slot;
+  $('#probe-value-label').textContent = webhook ? 'New event type' : 'New time window';
   $('#operation-id-label').textContent = $('#record-key').textContent = key;
   $('#key-label').textContent = webhook ? key : 'Operation';
   $('#payload-label').textContent = webhook ? 'Event type' : 'Service';
@@ -92,6 +93,12 @@ function showSample(webhook) {
   );
 }
 
+function changedPayload() {
+  const { scenario } = state.config;
+  const original = fixtures[scenario][changedField(scenario)];
+  return original + ' → ' + probeValue.value.trim();
+}
+
 function showOutcome(webhook, fixed, checks) {
   const { attempts, visits, observedId, conflict } = state;
   const count = visits.length;
@@ -111,11 +118,19 @@ function showOutcome(webhook, fixed, checks) {
   status($('#run-status'), tone, label);
   $('#outcome').hidden = !attempts;
   $('#adapter-label').textContent = fixed ? 'Idempotent receiver' : 'Baseline receiver';
-  $('#state-callout').textContent = message;
-  $('#quick-result').hidden = !attempts;
+  $('#state-callout').textContent = conflict ? `Rejected the change. Kept ${observedId}.` : message;
+  $('#quick-result').hidden = !attempts || conflict;
   status($('#quick-result'), tone, message);
-  $('#probe-result').hidden = !conflict;
-  $('#probe-result').replaceChildren(node('b', '', message), node('span', '', 'Receipt ' + observedId + ' unchanged.'));
+  $('#compare-link').hidden = $('#probe-result').hidden = !conflict;
+  if (conflict) {
+    $('#probe-result').replaceChildren(
+      node('b', '', message),
+      node('span', '', 'Receipt ' + observedId + ' unchanged.'),
+      node('span', 'difference', changedPayload())
+    );
+  } else {
+    $('#probe-result').replaceChildren();
+  }
 
   $('#effect-label').textContent = webhook ? 'Applied' : 'Visits';
   for (const [id, run] of [['baseline', baseline || state], ['fixed', fixed && state]]) {
@@ -156,16 +171,25 @@ function showActions(webhook, fixed, checks) {
   $('#retry-more').className = fixed && (!stableKey || state.conflict) ? 'dp-btn dp-primary' : 'dp-btn';
   $('#export').disabled = ready;
   $('#probe-setting').hidden = !fixed || !stableKey;
+  $('#probe-field').hidden = state.conflict;
   $('#probe').hidden = !fixed || !stableKey || state.conflict;
   probeValue.disabled = state.conflict;
   updateProbeButton();
-  $('#guidance').hidden = ready || state.conflict;
-  $('#guidance').textContent = !retried
+  $('#guidance').hidden = ready || (fixed && checks.uniqueness);
+  $('#guidance').textContent = $('#guidance').hidden ? '' : !retried
     ? fault === 'none' ? (webhook ? 'Acknowledged. Deliver again to check for duplicates.' : 'Confirmed. Send again to check for duplicates.')
       : 'The sender timed out. Retry and check the receiver.'
     : !fixed ? 'Replay the same attempts with a fresh receiver that stores receipts.'
-    : !checks.uniqueness ? (webhook ? 'A changed event ID prevents deduplication.' : 'A changed key prevents deduplication.')
-    : `The receiver returns ${state.observedId} for matching retries.`;
+    : webhook ? 'A changed event ID prevents deduplication.' : 'A changed key prevents deduplication.';
+}
+
+function fingerprintLine(label, value) {
+  const line = node('p', 'fingerprint');
+  const code = node('code', '', value);
+  code.setAttribute('tabindex', '0');
+  code.setAttribute('aria-label', label);
+  line.append(node('span', '', label + ': '), code);
+  return line;
 }
 
 function showEvidence(webhook) {
@@ -183,16 +207,17 @@ function showEvidence(webhook) {
     const body = node('div');
     body.append(node('strong', '', title));
     if (kind === 'request') {
-      body.append(node('p', '', keyLabel + ': ' + key), node('p', '', 'Payload fingerprint: ' + fingerprint));
+      body.append(node('p', '', keyLabel + ': ' + key), fingerprintLine('Payload fingerprint', fingerprint));
     } else if (kind === 'conflict') {
-      body.append(node('p', '', 'Stored fingerprint: ' + event.storedFingerprint),
-        node('p', '', 'Incoming fingerprint: ' + fingerprint));
+      body.append(node('p', 'difference', changedPayload()),
+        fingerprintLine('Stored fingerprint', event.storedFingerprint),
+        fingerprintLine('Incoming fingerprint', fingerprint));
     } else {
       body.append(node('p', '', event.detail));
     }
     const tag = node('span');
     status(tag, { drop: 'warn', conflict: 'err', request: 'info' }[kind] || 'ok', kind);
-    line.append(node('span', '', String(sequence).padStart(3, '0') + ' / ' + attempt), body, tag);
+    line.append(node('span', '', '#' + String(sequence).padStart(3, '0') + ' · Try ' + attempt), body, tag);
     trace.append(line);
   }
   trace.scrollTop = trace.scrollHeight;
@@ -206,7 +231,7 @@ function showEvidence(webhook) {
   $('#receipts').replaceChildren(...Object.entries(state.receipts).map(([key, {id, fingerprint}]) => {
     const row = node('div', 'dp-block dp-ok');
     row.append(node('b', '', 'Receipt ' + id), node('p', '', keyLabel + ': ' + key),
-      node('p', '', 'Fingerprint: ' + fingerprint));
+      fingerprintLine('Fingerprint', fingerprint));
     return row;
   }));
 }
@@ -243,6 +268,11 @@ $('#probe').addEventListener('click', () => {
   if (moveFocus && $('#probe').disabled) $('#retry-more').focus();
 });
 probeValue.addEventListener('input', updateProbeButton);
+$('#compare-link').addEventListener('click', () => {
+  const trace = $('#trace');
+  const conflict = trace.querySelector('.conflict');
+  trace.scrollTop = conflict.offsetTop + conflict.offsetHeight - trace.clientHeight;
+});
 $('#reset').addEventListener('click', reset);
 for (const button of document.querySelectorAll('[data-fault]'))
   button.addEventListener('click', () => {
