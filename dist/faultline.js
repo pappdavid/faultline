@@ -79,7 +79,7 @@
       run,
       "commit",
       `${run.config.scenario === "webhook" ? "Event applied" : "Committed"} \xB7 ${id}`,
-      run.config.scenario === "webhook" ? run.config.adapter === "fixed" ? "Event application and event ID receipt committed together." : "Receiver applies the event without recording its ID." : run.config.adapter === "fixed" ? "Visit and idempotency receipt committed atomically in the model." : "Receiver creates a visit. It does not remember the operation key."
+      run.config.scenario === "webhook" ? run.config.adapter === "fixed" ? "Event application and event ID receipt committed together." : "Receiver applies the event without recording its ID." : run.config.adapter === "fixed" ? "Saved the visit and receipt together." : "Receiver creates a visit. It does not remember the operation key."
     );
     return { status: 201, id };
   }
@@ -114,7 +114,7 @@
         run,
         "drop",
         run.config.scenario === "webhook" ? "Acknowledgement lost \xB7 after application" : "Response lost \xB7 after commit",
-        run.config.scenario === "webhook" ? "The event was applied. The sender receives no acknowledgement and retries." : "The visit exists. The client times out and cannot tell whether it committed."
+        run.config.scenario === "webhook" ? "Acknowledgement lost. The sender timed out." : "The visit exists. The client times out and cannot tell whether it committed."
       );
       return;
     }
@@ -190,28 +190,79 @@
   var fixtures = { booking: BOOKING, webhook: WEBHOOK };
   var config = () => ({
     scenario: $("#scenario").value,
-    operationId: $("#operation-id").value.trim() || fixtures[$("#scenario").value].operation,
+    operationId: $("#operation-id").value.trim(),
     fault: $('[data-fault][aria-pressed="true"]').dataset.fault,
     stableKey: $("#stable-key").checked,
     retries: Number($("#retries").value)
   });
   var probeValue = $("#probe-value");
+  var operation = $("#operation-id");
+  var editingKey = false;
+  function inputError(value, name) {
+    if (value.length > 128 || Array.from(value).length > 64) return `Shorten the ${name} to 64 characters or fewer.`;
+    if (!/[^\s\p{C}\p{Default_Ignorable_Code_Point}]/u.test(value)) return `Enter a visible ${name}.`;
+    return "";
+  }
   function updateProbeButton() {
     const { scenario } = state.config;
     const original = fixtures[scenario][changedField(scenario)];
-    const replacement = probeValue.value.trim();
-    const invalid = !replacement || replacement === original;
-    $("#probe").disabled = state.conflict || invalid;
-    $("#probe-help").hidden = !invalid;
-    $("#probe-help").textContent = invalid ? `Enter a value different from ${original}.` : "";
-    probeValue.setAttribute("aria-invalid", String(invalid));
+    const error = inputError(probeValue.value, "replacement") || (probeValue.value.trim() === original ? `Enter a value different from ${original}.` : "");
+    $("#probe").disabled = state.conflict || !!error;
+    $("#probe-help").hidden = !error;
+    $("#probe-help").textContent = error;
+    probeValue.setAttribute("aria-invalid", String(!!error));
   }
-  function reset() {
-    state = createRun(config());
-    $("#operation-id").value = state.config.operationId;
+  function reset(settings = config()) {
+    state = createRun(settings);
+    operation.value = state.config.operationId;
     probeValue.value = changedValue(state.config.scenario);
     baseline = null;
+    editingKey = false;
+    lastTap = -Infinity;
     render();
+  }
+  function updateSettings() {
+    const draft = config();
+    const webhook = draft.scenario === "webhook";
+    const name = webhook ? "event ID" : "operation key";
+    const error = inputError(operation.value, name);
+    const started = !!state.attempts;
+    const dirty = Object.keys(draft).some((key) => draft[key] !== state.config[key]);
+    const pending = started && (dirty || editingKey);
+    operation.readOnly = started && !pending;
+    operation.setAttribute("aria-invalid", String(!!error));
+    $("#key-error").hidden = !error;
+    $("#key-error").textContent = error;
+    $("#change-key").hidden = !operation.readOnly;
+    $("#change-key").textContent = webhook ? "Change ID for new run" : "Change key for new run";
+    $("#restore").hidden = operation.readOnly || operation.value === fixtures[draft.scenario].operation;
+    $("#operation-id-label").textContent = webhook ? "Event ID" : "Operation key";
+    $("#stable-label").textContent = "Keep the same " + name;
+    $("#key-warning").hidden = draft.stableKey;
+    $("#key-warning").textContent = webhook ? "Each retry gets a new event ID. The receiver applies each one." : "Each retry gets a new key. The receiver creates a visit for each key.";
+    $("#pending").hidden = !pending;
+    $("#start-new").disabled = !!error || !dirty;
+    $("#actions").hidden = pending;
+    if (pending) {
+      $("#guidance").hidden = $("#probe-setting").hidden = $("#quick-result").hidden = true;
+    }
+    if (!started) $("#primary").disabled = !!error;
+  }
+  function changeSettings() {
+    const draft = config();
+    if (!state.attempts && !inputError(operation.value, "key")) {
+      const describeChange = draft.scenario !== state.config.scenario || draft.fault !== state.config.fault;
+      state = createRun(draft);
+      probeValue.value = changedValue(draft.scenario);
+      const webhook = draft.scenario === "webhook";
+      showSample(webhook);
+      if (describeChange) $("#announcement").textContent = $("#scenario-note").textContent;
+      showActions(webhook, false, assertions(state));
+    } else if (state.attempts && !editingKey) {
+      showActions(state.config.scenario === "webhook", !!baseline, assertions(state));
+      $("#quick-result").hidden = false;
+    }
+    updateSettings();
   }
   function node(tag, className = "", text = "") {
     const el = document.createElement(tag);
@@ -224,21 +275,21 @@
     el.replaceChildren(node("span", "dp-dot"), node("span", "", text));
   }
   function showSample(webhook) {
-    const { scenario, fault, stableKey, operationId } = state.config;
+    const { scenario, fault, operationId } = state.config;
     const fixture = fixtures[scenario];
+    $("#effect-label").textContent = webhook ? "Applied" : "Visits";
+    $("#completion-label").textContent = webhook ? "Acknowledgement received" : "Visit confirmed";
+    $("#uniqueness-label").textContent = webhook ? "Event applied once" : "Exactly one visit";
     const key = webhook ? "Event ID" : "Operation key";
     $("#request").textContent = webhook ? "Webhook delivery" : "POST /visits";
     $("#fixture-key").textContent = operationId;
     $("#fixture-service").textContent = fixture.service;
     $("#fixture-slot").textContent = fixture.slot;
     $("#probe-value-label").textContent = webhook ? "New event type" : "New time window";
-    $("#operation-id-label").textContent = $("#record-key").textContent = key;
+    $("#record-key").textContent = key;
     $("#key-label").textContent = webhook ? key : "Operation";
     $("#payload-label").textContent = webhook ? "Event type" : "Service";
     $("#time-label").textContent = webhook ? "Occurred at" : "Time window";
-    $("#stable-label").textContent = "Keep the same " + (webhook ? "event ID" : "operation key");
-    $("#key-warning").hidden = stableKey;
-    $("#key-warning").textContent = webhook ? "Each retry gets a new event ID. The receiver applies each one." : "Each retry gets a new key. The receiver creates a visit for each key.";
     $("#path").hidden = !!state.attempts;
     $("#scenario-note").textContent = (webhook ? {
       after: "The receiver applies the event, then loses the acknowledgement.",
@@ -260,49 +311,53 @@
       ]
     );
   }
-  function changedPayload() {
-    const { scenario } = state.config;
-    const original = fixtures[scenario][changedField(scenario)];
-    return original + " \u2192 " + probeValue.value.trim();
+  function changedPayload(event2) {
+    const index = state.config.scenario === "webhook" ? 1 : 2;
+    return [event2.storedFingerprint, event2.fingerprint].map((value) => JSON.parse(value)[index]);
+  }
+  function effectCount(run, webhook) {
+    const count = run.visits.length;
+    return count + " " + (webhook ? "application" : "visit") + (count === 1 ? "" : "s");
   }
   function showOutcome(webhook, fixed, checks) {
     const { attempts, visits, observedId, conflict } = state;
     const count = visits.length;
     const result = webhook ? "application" : "visit";
     const effects = count + " " + (webhook ? "event application" : "visit") + (count === 1 ? "" : "s");
-    const message = conflict ? `409 \xB7 Original ${webhook ? "event application" : "visit"} preserved.` : !attempts ? "Ready to send." : !count ? "Nothing reached the receiver." : !observedId ? webhook ? "Event applied. Acknowledgement lost." : "Visit saved. Response lost." : count > 1 ? `${effects} for one ${webhook ? "event" : "booking"}.` : `${observedId} confirmed. One ${result} in ${attempts} ${attempts === 1 ? "attempt" : "attempts"}.`;
-    const [tone, label] = conflict ? ["err", "409 Conflict"] : !attempts ? ["info", "Ready"] : !observedId ? ["warn", "Timeout"] : count > 1 ? ["err", "Duplicate"] : ["ok", "Confirmed"];
+    const refusal = conflict && state.trace.find((event2) => event2.kind === "conflict");
+    const rejected = state.trace.at(-1)?.kind === "conflict";
+    const comparison2 = fixed ? `Baseline ${effectCount(baseline, webhook)} \xB7 Idempotent ${effectCount(state, webhook)}` : "";
+    const message = rejected ? `409 \xB7 Original ${webhook ? "event application" : "visit"} preserved.` : !attempts ? "Ready to send." : !count ? "Nothing reached the receiver." : !observedId ? webhook ? "Event applied. Acknowledgement lost." : "Visit saved. Response lost." : count > 1 ? `${effects} for one ${webhook ? "event" : "booking"}.` : `${observedId} confirmed. One ${result} in ${attempts} ${attempts === 1 ? "attempt" : "attempts"}.`;
+    const [tone, label] = rejected ? ["err", "409 Conflict"] : !attempts ? ["info", "Ready"] : !observedId ? ["warn", "Timeout"] : count > 1 ? ["err", "Duplicate"] : ["ok", "Confirmed"];
     status($("#run-status"), tone, label);
     $("#outcome").hidden = !attempts;
     $("#adapter-label").textContent = fixed ? "Idempotent receiver" : "Baseline receiver";
-    $("#state-callout").textContent = conflict ? `Rejected the change. Kept ${observedId}.` : message;
-    $("#quick-result").hidden = !attempts || conflict;
-    status($("#quick-result"), tone, message);
+    $("#state-callout").textContent = rejected ? `Rejected the change. Kept ${observedId}.` : message;
+    $("#quick-result").hidden = !attempts;
+    status($("#quick-result"), tone, fixed ? comparison2 + (conflict ? " \xB7 " + label : "") : message);
     $("#compare-link").hidden = $("#probe-result").hidden = !conflict;
     if (conflict) {
       $("#probe-result").replaceChildren(
-        node("b", "", message),
-        node("span", "", "Receipt " + observedId + " unchanged."),
-        node("span", "difference", changedPayload())
+        node("b", "", `Attempt ${refusal.attempt} \xB7 409 Conflict`),
+        node("span", "", `Original ${webhook ? "event application" : "visit"} preserved \xB7 ${observedId}`),
+        node("span", "difference", changedPayload(refusal).join(" \u2192 "))
       );
     } else {
       $("#probe-result").replaceChildren();
     }
-    $("#effect-label").textContent = webhook ? "Applied" : "Visits";
     for (const [id, run] of [["baseline", baseline || state], ["fixed", fixed && state]]) {
       $("#" + id + "-attempts").textContent = run ? run.attempts : "\u2014";
       $("#" + id + "-count").textContent = run ? run.visits.length : "\u2014";
+      $("#" + id + "-duplicate").hidden = !run || run.visits.length < 2;
       $("#" + id).className = run === state ? "dp-highlight" : "";
     }
-    $("#completion-label").textContent = webhook ? "Acknowledgement received" : "Visit confirmed";
-    $("#uniqueness-label").textContent = webhook ? "Event applied once" : "Exactly one visit";
     $("#conflict-label").textContent = webhook ? "Original application kept" : "Original visit kept";
     $("#conflict-label").hidden = $("#conflictRejected").hidden = !conflict;
     for (const [key, pass] of Object.entries(checks)) {
       if (attempts) status($("#" + key), pass ? "ok" : "err", pass ? "PASS" : "FAIL");
       else status($("#" + key), "pending", "Not run");
     }
-    $("#announcement").textContent = !attempts ? "Experiment reset. " + $("#scenario-note").textContent : `${$("#adapter-label").textContent}. ${message} ${effects}. Confirmation ${checks.completion ? "passes" : "fails"}. Uniqueness ${checks.uniqueness ? "passes" : "fails"}.`;
+    $("#announcement").textContent = !attempts ? "Ready. " + $("#scenario-note").textContent : `${$("#adapter-label").textContent}. ${message} ${comparison2 || effects}. Confirmation ${checks.completion ? "passes" : "fails"}. Uniqueness ${checks.uniqueness ? "passes" : "fails"}.`;
   }
   function showActions(webhook, fixed, checks) {
     const { fault, retries, stableKey } = state.config;
@@ -322,6 +377,8 @@
     } else {
       primary.textContent = "Replay with idempotency";
     }
+    const batch = retries === 1 ? "Retry once" : `Retry ${retries} times`;
+    $("#retry-more").textContent = state.conflict ? `Retry original ${webhook ? "delivery" : "request"} \xD7 ${retries}` : (fixed ? "Idempotent" : "Baseline") + " \xB7 " + batch;
     $("#retry-more").hidden = !retried;
     $("#retry-more").className = fixed && (!stableKey || state.conflict) ? "dp-btn dp-primary" : "dp-btn";
     $("#export").disabled = ready;
@@ -336,33 +393,90 @@
   function fingerprintLine(label, value) {
     const line = node("p", "fingerprint");
     const code = node("code", "", value);
-    code.setAttribute("tabindex", "0");
     code.setAttribute("aria-label", label);
+    code.addEventListener("keydown", (event2) => {
+      if (event2.key !== "Home" && event2.key !== "End") return;
+      event2.preventDefault();
+      code.scrollLeft = event2.key === "Home" ? 0 : code.scrollWidth;
+    });
     line.append(node("span", "", label + ": "), code);
     return line;
   }
-  function showEvidence(webhook) {
+  function comparison(event2) {
+    const values = node("dl", "compared");
+    const [stored, incoming] = changedPayload(event2);
+    values.append(
+      node("dt", "", "Stored"),
+      node("dd", "", stored),
+      node("dt", "", "Incoming"),
+      node("dd", "", incoming)
+    );
+    const raw = node("details", "raw");
+    raw.append(
+      node("summary", "", "Raw fingerprints"),
+      fingerprintLine("Stored fingerprint", event2.storedFingerprint),
+      fingerprintLine("Incoming fingerprint", event2.fingerprint)
+    );
+    return [values, raw];
+  }
+  function updateRange() {
+    const trace = $("#trace");
+    const rows = trace.children;
+    if (!rows.length) return;
+    const top = trace.scrollTop;
+    const bottom = top + trace.clientHeight;
+    let start = 0;
+    let end = rows.length - 1;
+    while (start < end && rows[start].offsetTop + rows[start].offsetHeight <= top) start++;
+    while (end > start && rows[end].offsetTop >= bottom) end--;
+    $("#range").textContent = `Showing ${start + 1}\u2013${end + 1} of ${rows.length}`;
+  }
+  function jumpTo(row) {
+    const target = row.querySelector("h3");
+    target.focus({ preventScroll: true });
+    $("#trace").scrollTop = row.offsetTop;
+    row.scrollIntoView({ block: "nearest" });
+  }
+  var codeSizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      const overflow = target.scrollWidth > target.clientWidth;
+      if (overflow) target.tabIndex = 0;
+      else target.removeAttribute("tabindex");
+      target.parentElement.classList.toggle("scrollable", overflow);
+    }
+    updateRange();
+  });
+  function showEvidence(run) {
+    const webhook = run.config.scenario === "webhook";
+    const fixed = run.config.adapter === "fixed";
+    const receiver = fixed ? "Idempotent" : "Baseline";
+    $("#trace-title").textContent = run.attempts ? receiver + " trace" : "Event trace";
+    $("#records-title").textContent = receiver + " records";
+    $("#evidence-select").hidden = !baseline;
+    $("#view-baseline").setAttribute("aria-pressed", String(!fixed));
+    $("#view-fixed").setAttribute("aria-pressed", String(fixed));
+    $("#trace-nav").hidden = !run.attempts;
+    $("#jump-conflict").hidden = !run.conflict;
     const trace = $("#trace");
     const keyLabel = webhook ? "Event ID" : "Operation key";
-    $("#empty").hidden = !!state.attempts;
-    trace.hidden = !state.attempts;
-    if (!state.attempts || trace.dataset.adapter !== state.config.adapter) {
+    $("#empty").hidden = !!run.attempts;
+    trace.hidden = !run.attempts;
+    if (!run.attempts || trace.dataset.adapter !== run.config.adapter) {
       trace.replaceChildren();
     }
-    trace.dataset.adapter = state.config.adapter;
-    for (const event2 of state.trace.slice(trace.children.length)) {
+    trace.dataset.adapter = run.config.adapter;
+    for (const event2 of run.trace.slice(trace.children.length)) {
       const { kind, title, sequence, attempt: attempt2, key, fingerprint } = event2;
       const line = node("li", kind);
       const body = node("div");
-      body.append(node("strong", "", title));
+      const heading = node("h3", "", title);
+      heading.setAttribute("tabindex", "-1");
+      body.append(heading);
       if (kind === "request") {
         body.append(node("p", "", keyLabel + ": " + key), fingerprintLine("Payload fingerprint", fingerprint));
       } else if (kind === "conflict") {
-        body.append(
-          node("p", "difference", changedPayload()),
-          fingerprintLine("Stored fingerprint", event2.storedFingerprint),
-          fingerprintLine("Incoming fingerprint", fingerprint)
-        );
+        heading.id = "conflict-event";
+        body.append(...comparison(event2));
       } else {
         body.append(node("p", "", event2.detail));
       }
@@ -372,14 +486,14 @@
       trace.append(line);
     }
     trace.scrollTop = trace.scrollHeight;
-    $("#records").hidden = !state.visits.length;
+    $("#records").hidden = !run.visits.length;
     $("#record-type").textContent = webhook ? "Application" : "Visit";
-    $("#visits").replaceChildren(...state.visits.map(({ id, key }) => {
+    $("#visits").replaceChildren(...run.visits.map(({ id, key }) => {
       const row = node("tr");
       row.append(node("th", "", id), node("td", "", key));
       return row;
     }));
-    $("#receipts").replaceChildren(...Object.entries(state.receipts).map(([key, { id, fingerprint }]) => {
+    $("#receipts").replaceChildren(...Object.entries(run.receipts).map(([key, { id, fingerprint }]) => {
       const row = node("div", "dp-block dp-ok");
       row.append(
         node("b", "", "Receipt " + id),
@@ -388,7 +502,16 @@
       );
       return row;
     }));
+    codeSizes?.disconnect();
+    for (const code of document.querySelectorAll(".fingerprint code")) codeSizes?.observe(code);
+    updateRange();
   }
+  $("#trace").addEventListener("scroll", updateRange);
+  $("#first").addEventListener("click", () => jumpTo($("#trace").firstElementChild));
+  $("#latest").addEventListener("click", () => jumpTo($("#trace").lastElementChild));
+  $("#jump-conflict").addEventListener("click", () => jumpTo($("#trace .conflict")));
+  $("#view-baseline").addEventListener("click", () => showEvidence(baseline));
+  $("#view-fixed").addEventListener("click", () => showEvidence(state));
   function render() {
     const fixed = state.config.adapter === "fixed";
     const webhook = state.config.scenario === "webhook";
@@ -396,20 +519,32 @@
     showSample(webhook);
     showOutcome(webhook, fixed, checks);
     showActions(webhook, fixed, checks);
-    showEvidence(webhook);
+    showEvidence(state);
+    updateSettings();
   }
-  $("#primary").addEventListener("click", () => {
+  var lastTap = -Infinity;
+  function repeatedActivation(event2) {
+    if (event2?.pointerType !== "touch") return event2?.detail > 1;
+    const repeated = event2.timeStamp - lastTap < 350;
+    lastTap = event2.timeStamp;
+    return repeated;
+  }
+  $("#primary").addEventListener("click", (event2) => {
+    if (repeatedActivation(event2)) return;
     const moveFocus = document.activeElement === $("#primary") && state.phase === "retried";
-    if (state.phase === "ready") state = sendFirst(state);
-    else if (state.phase === "sent") state = retry(state);
+    if (state.phase === "ready") {
+      state = sendFirst(createRun(config()));
+      operation.value = state.config.operationId;
+    } else if (state.phase === "sent") state = retry(state);
     else if (state.config.adapter === "baseline") {
       baseline = structuredClone(state);
       state = replayFixed(state);
     }
     render();
-    if (moveFocus && $("#primary").disabled) $("#retry-more").focus();
+    if (moveFocus) ($("#probe").hidden ? $("#retry-more") : probeValue).focus();
   });
-  $("#retry-more").addEventListener("click", () => {
+  $("#retry-more").addEventListener("click", (event2) => {
+    if (repeatedActivation(event2)) return;
     state = retry(state);
     render();
   });
@@ -421,23 +556,52 @@
   });
   probeValue.addEventListener("input", updateProbeButton);
   $("#compare-link").addEventListener("click", () => {
-    const trace = $("#trace");
-    const conflict = trace.querySelector(".conflict");
-    trace.scrollTop = conflict.offsetTop + conflict.offsetHeight - trace.clientHeight;
+    if ($("#trace").dataset.adapter !== "fixed") showEvidence(state);
+    jumpTo($("#trace .conflict"));
   });
-  $("#reset").addEventListener("click", reset);
+  function selectFault(fault) {
+    for (const button of document.querySelectorAll("[data-fault]"))
+      button.setAttribute("aria-pressed", String(button.dataset.fault === fault));
+  }
+  $("#reset").addEventListener("click", () => reset({ ...state.config, adapter: "baseline" }));
+  $("#change-key").addEventListener("click", () => {
+    editingKey = true;
+    updateSettings();
+    operation.focus();
+  });
+  $("#restore").addEventListener("click", () => {
+    operation.value = fixtures[$("#scenario").value].operation;
+    changeSettings();
+    operation.focus();
+  });
+  $("#start-new").addEventListener("click", () => {
+    reset();
+    $("#primary").focus();
+  });
+  $("#cancel").addEventListener("click", () => {
+    const { scenario, operationId, retries, stableKey, fault } = state.config;
+    $("#scenario").value = scenario;
+    operation.value = operationId;
+    $("#retries").value = String(retries);
+    $("#stable-key").checked = stableKey;
+    selectFault(fault);
+    editingKey = false;
+    render();
+    $("#change-key").focus();
+  });
   for (const button of document.querySelectorAll("[data-fault]"))
     button.addEventListener("click", () => {
-      for (const b of document.querySelectorAll("[data-fault]")) {
-        b.setAttribute("aria-pressed", String(b === button));
-      }
-      reset();
+      if (config().fault === button.dataset.fault) return;
+      selectFault(button.dataset.fault);
+      changeSettings();
     });
-  for (const el of [$("#stable-key"), $("#retries"), $("#operation-id")])
-    el.addEventListener("change", reset);
+  for (const el of [$("#stable-key"), $("#retries"), operation])
+    el.addEventListener("change", changeSettings);
+  operation.addEventListener("input", changeSettings);
   $("#scenario").addEventListener("change", () => {
-    $("#operation-id").value = fixtures[$("#scenario").value].operation;
-    reset();
+    const { scenario, operationId } = state.config;
+    operation.value = state.attempts && $("#scenario").value === scenario ? operationId : fixtures[$("#scenario").value].operation;
+    changeSettings();
   });
   $("#export").addEventListener("click", () => {
     const blob = new Blob(
@@ -458,5 +622,8 @@
     setTimeout(() => URL.revokeObjectURL(url), 1e3);
   });
   reset();
+  $("#experiment").hidden = $("#events").hidden = $("#contract").hidden = false;
+  $("#startup").hidden = true;
+  $("#revision").hidden = false;
 })();
-document.getElementById('build').textContent = '0a0cc6e';
+document.getElementById('build').textContent = '833d17e';

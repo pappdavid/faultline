@@ -92,7 +92,7 @@ function receive(run, key, payload, fingerprint) {
     run.config.scenario === 'webhook'
       ? (run.config.adapter === 'fixed' ? 'Event application and event ID receipt committed together.' : 'Receiver applies the event without recording its ID.')
       : run.config.adapter === 'fixed'
-        ? 'Visit and idempotency receipt committed atomically in the model.'
+        ? 'Saved the visit and receipt together.'
         : 'Receiver creates a visit. It does not remember the operation key.'
   );
   return { status: 201, id };
@@ -134,7 +134,7 @@ function attempt(run, payload = payloadFor(run), drop = false) {
       run,
       'drop',
       run.config.scenario === 'webhook' ? 'Acknowledgement lost · after application' : 'Response lost · after commit',
-      run.config.scenario === 'webhook' ? 'The event was applied. The sender receives no acknowledgement and retries.' : 'The visit exists. The client times out and cannot tell whether it committed.'
+      run.config.scenario === 'webhook' ? 'Acknowledgement lost. The sender timed out.' : 'The visit exists. The client times out and cannot tell whether it committed.'
     );
     return;
   }
