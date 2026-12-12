@@ -2,7 +2,7 @@
 
 Faultline is a browser model of booking and webhook retries. Lose a request before the commit or a response after it, watch a naive retry create a duplicate, then replay the same failure against an idempotent receiver.
 
-**[Open the demo](https://davidpapp.dev/demos/faultline/index.html)**
+**[Run the demo locally](#run-it)**
 
 ![The Faultline booking workbench before a run](docs/screenshot.png)
 
@@ -18,6 +18,12 @@ Select **Send & lose response**, then **Retry**. The baseline now has two visits
 Each booking attempt shows its operation key and payload fingerprint. Set the **Operation key** before sending. After the fixed replay, enter a **New time window** and select **Test a changed payload**. The receiver returns a 409 with the stored and incoming fingerprints and preserves the original receipt and visit. **Evidence JSON** downloads the events, receipts and assertions.
 
 Select **Webhook delivery** to simulate a missing acknowledgement. Set the **Event ID** before sending. The baseline receiver applies the event on each delivery. The fixed receiver records the event ID and returns the original receipt on retry. The same ID with a **New event type** returns 409. The JSON export includes the traces from both runs after replay.
+
+## Inspect a run
+
+Switch between **Baseline** and **Idempotent** above the trace to inspect each receiver’s events and records. **First**, **Latest** and **Conflict** jump to specific events. After a refusal, **compare fingerprints** shows the stored and incoming values. Expand **Raw fingerprints** for the serialized payloads. Retrying the original request updates the current status and keeps the refusal in its attempt.
+
+Keys, event IDs and replacements accept up to 64 characters. **Restore sample** puts back the example ID. Sending locks the ID. Use **Change key for new run** or **Change ID for new run** to edit it. Pending settings keep the existing export available until **Start new run**. **Cancel** returns to the previous settings. **Reset** clears the run.
 
 ## Run it
 
