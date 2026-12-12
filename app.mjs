@@ -112,8 +112,10 @@ function showOutcome(webhook, fixed, checks) {
   $('#outcome').hidden = !attempts;
   $('#adapter-label').textContent = fixed ? 'Idempotent receiver' : 'Baseline receiver';
   $('#state-callout').textContent = message;
+  $('#quick-result').hidden = !attempts;
+  status($('#quick-result'), tone, message);
   $('#probe-result').hidden = !conflict;
-  $('#probe-result').textContent = conflict ? message + ' Receipt ' + observedId + ' unchanged.' : '';
+  $('#probe-result').replaceChildren(node('b', '', message), node('span', '', 'Receipt ' + observedId + ' unchanged.'));
 
   $('#effect-label').textContent = webhook ? 'Applied' : 'Visits';
   for (const [id, run] of [['baseline', baseline || state], ['fixed', fixed && state]]) {
@@ -124,7 +126,7 @@ function showOutcome(webhook, fixed, checks) {
   $('#completion-label').textContent = webhook ? 'Acknowledgement received' : 'Visit confirmed';
   $('#uniqueness-label').textContent = webhook ? 'Event applied once' : 'Exactly one visit';
   $('#conflict-label').textContent = webhook ? 'Original application kept' : 'Original visit kept';
-  $('#conflict-assertion').hidden = !conflict;
+  $('#conflict-label').hidden = $('#conflictRejected').hidden = !conflict;
   for (const [key, pass] of Object.entries(checks)) {
     if (attempts) status($('#' + key), pass ? 'ok' : 'err', pass ? 'PASS' : 'FAIL');
     else status($('#' + key), 'pending', 'Not run');
@@ -141,22 +143,23 @@ function showActions(webhook, fixed, checks) {
   primary.disabled = primary.hidden = fixed;
   if (ready) {
     primary.textContent = webhook ? 'Send webhook delivery' : {
-      none: 'Send request', before: 'Send request & drop it', after: 'Send request & lose response'
+      none: 'Send request', before: 'Send & drop request', after: 'Send & lose response'
     }[fault];
   } else if (!retried) {
     const action = fault === 'none' ? (webhook ? 'Deliver again' : 'Send again')
       : webhook ? 'Retry delivery' : 'Retry';
     primary.textContent = action + (retries > 1 ? ' ' + retries + ' times' : '');
   } else {
-    primary.textContent = 'Apply idempotency & replay';
+    primary.textContent = 'Replay with idempotency';
   }
   $('#retry-more').hidden = !retried;
   $('#retry-more').className = fixed && (!stableKey || state.conflict) ? 'dp-btn dp-primary' : 'dp-btn';
   $('#export').disabled = ready;
-  $('#probe-setting').hidden = $('#probe').hidden = !fixed || !stableKey;
+  $('#probe-setting').hidden = !fixed || !stableKey;
+  $('#probe').hidden = !fixed || !stableKey || state.conflict;
   probeValue.disabled = state.conflict;
   updateProbeButton();
-  $('#guidance').hidden = ready;
+  $('#guidance').hidden = ready || state.conflict;
   $('#guidance').textContent = !retried
     ? fault === 'none' ? (webhook ? 'Acknowledged. Deliver again to check for duplicates.' : 'Confirmed. Send again to check for duplicates.')
       : 'The sender timed out. Retry and check the receiver.'
@@ -170,7 +173,7 @@ function showEvidence(webhook) {
   const keyLabel = webhook ? 'Event ID' : 'Operation key';
   $('#empty').hidden = !!state.attempts;
   trace.hidden = !state.attempts;
-  if (!state.attempts || baseline && trace.dataset.adapter !== state.config.adapter) {
+  if (!state.attempts || trace.dataset.adapter !== state.config.adapter) {
     trace.replaceChildren();
   }
   trace.dataset.adapter = state.config.adapter;

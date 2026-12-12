@@ -241,7 +241,7 @@ test('webhook scenario displays duplicate delivery and fixed replay', async () =
   assert.equal(elements.get('#key-label').textContent, 'Operation');
   assert.equal(elements.get('#baseline-count').textContent, '0');
   assert.equal(elements.get('#receipts').textContent, '');
-  assert.equal(elements.get('#conflict-assertion').hidden, true);
+  assert.equal(elements.get('#conflictRejected').hidden, true);
 });
 
 test('webhook guidance describes each fault and changed event IDs', async () => {

@@ -23,10 +23,10 @@
   <header class="dp-hud">
     <span><span class="hud-label">SYS.NAME:</span> <b>Faultline</b></span>
     <span>BUILD: <b id="build"></b></span>
-    <span class="dp-extra">RUNTIME: <b>JavaScript / browser</b></span>
+    <span class="runtime"><span class="hud-label">RUNTIME:</span> <b><span class="hud-label">JavaScript / </span>browser</b></span>
     <span class="dp-extra">NODE: <a href="https://davidpapp.dev/">davidpapp.dev</a></span>
     <a class="dp-hud-end dp-status dp-ok" href="https://github.com/pappdavid/faultline">
-      <span class="dp-dot"></span>github.com/pappdavid/faultline
+      <span class="dp-dot"></span><span class="repo">github.com/pappdavid/faultline</span><span class="short-source">[source]</span>
     </a>
   </header>
   <nav class="dp-nav" aria-label="Portfolio">
@@ -52,7 +52,7 @@
         <section class="dp-grid" aria-labelledby="name">
           <div class="dp-stack">
             <h1 class="dp-title" id="name">Faultline</h1>
-            <p class="dp-lead"><span class="dp-prompt" aria-hidden="true">&gt; </span>Retry a simulated request. Compare what the receiver saves with and without idempotency.</p>
+            <p class="dp-lead"><span class="dp-prompt" aria-hidden="true">&gt; </span>Simulate retries. See when one booking or webhook turns into two records.</p>
             <div class="settings">
               <label class="dp-field">Scenario
                 <select id="scenario">
@@ -81,10 +81,11 @@
             <label class="dp-check"><input id="stable-key" type="checkbox" checked><span id="stable-label"></span></label>
             <p id="key-warning" class="dp-warn" hidden></p>
             <div class="dp-actions">
-              <button class="dp-btn dp-primary" id="primary">Send request &amp; lose response</button>
+              <button class="dp-btn dp-primary" id="primary">Send &amp; lose response</button>
               <button class="dp-btn" id="retry-more" hidden>Retry again</button>
               <button class="dp-btn" id="reset" aria-label="Reset experiment">Reset</button>
             </div>
+            <p id="quick-result" class="dp-note" hidden></p>
             <p class="dp-note" id="guidance"></p>
             <div class="dp-stack" id="probe-setting" hidden>
               <label class="dp-field"><span id="probe-value-label"></span>
@@ -125,7 +126,7 @@
             <dl class="checks dp-entry">
               <dt id="completion-label"></dt><dd id="completion"></dd>
               <dt id="uniqueness-label"></dt><dd id="uniqueness"></dd>
-              <div id="conflict-assertion" hidden><dt id="conflict-label"></dt><dd id="conflictRejected"></dd></div>
+              <dt id="conflict-label"></dt><dd id="conflictRejected"></dd>
             </dl>
             <div class="dp-entry dp-row links">
               <a href="#contract">[receiver contract]</a>
