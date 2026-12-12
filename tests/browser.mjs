@@ -236,6 +236,15 @@ export default async function checkDemo(page) {
           });
           check(painted, 'Compared value is not visible in trace');
         }
+        const summaryVisible = await el('#trace .conflict summary').evaluate(async summary => {
+          // Wait for the overflow cues to settle before measuring the selected event.
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const trace = summary.closest('#trace').getBoundingClientRect();
+          const box = summary.getBoundingClientRect();
+          return box.top >= trace.top && box.bottom <= trace.bottom &&
+            summary.contains(document.elementFromPoint(box.x + 8, box.bottom - 1));
+        });
+        check(summaryVisible, 'Raw fingerprints visible before Tab');
         await test.keyboard.press('Tab');
         check(await el('#trace .conflict summary:focus').count(), 'Raw comparison follows heading');
         await test.keyboard.press('Enter');
