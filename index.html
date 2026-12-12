@@ -110,7 +110,7 @@
               <p id="probe-help" role="status" class="dp-note" hidden></p>
               <button class="dp-btn dp-primary" id="probe">Test a changed payload</button>
               <p id="probe-result" class="dp-block dp-err" hidden></p>
-              <a id="compare-link" href="#events" hidden>[compare fingerprints]</a>
+              <a id="compare-link" href="#conflict-event" hidden>[compare fingerprints]</a>
             </div>
             <span class="sr-only" role="status" id="announcement" aria-live="polite" aria-atomic="true"></span>
           </div>
@@ -157,8 +157,23 @@
             <h2 class="dp-head" id="trace-title">Event trace</h2>
             <button class="dp-btn" id="export" disabled>Evidence JSON</button>
           </div>
+          <div class="dp-row heading" id="evidence-select" hidden>
+            <div class="dp-segment" role="group" aria-label="Receiver evidence">
+              <button id="view-baseline" aria-pressed="false">Baseline</button>
+              <button id="view-fixed" aria-pressed="true">Idempotent</button>
+            </div>
+            <span class="dp-note">JSON includes both runs.</span>
+          </div>
+          <div class="dp-row heading" id="trace-nav" hidden>
+            <span id="range"></span>
+            <div class="dp-row">
+              <button class="inline" id="first">First</button>
+              <button class="inline" id="latest">Latest</button>
+              <button class="inline" id="jump-conflict" hidden>Conflict</button>
+            </div>
+          </div>
           <p class="dp-note" id="empty">Send the sample to record the first attempt.</p>
-          <ol class="dp-trace dp-panel" id="trace" tabindex="0" aria-label="Events in the current run" aria-live="polite" aria-relevant="additions" hidden></ol>
+          <ol class="dp-trace dp-panel" id="trace" tabindex="0" aria-labelledby="trace-title" aria-live="polite" aria-relevant="additions" hidden></ol>
         </section>
 
         <section id="records" class="dp-section dp-stack" aria-labelledby="records-title" hidden>

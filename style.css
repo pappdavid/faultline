@@ -172,3 +172,27 @@
   .key-field .heading { gap: 4px; }
   .key-field .heading:has(.inline:not([hidden])) #limit { display: none; }
 }
+#trace-nav { font-size: var(--fs-meta); color: var(--dp-text-dim); }
+#evidence-select .dp-segment { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#workbench #evidence-select button { padding-inline: var(--sp-3); }
+#trace h3 { font: inherit; font-weight: var(--w-bold); }
+#trace h3:focus { outline-offset: 1px; }
+.compared {
+  display: grid;
+  grid-template-columns: 10ch minmax(0, 1fr);
+  margin-block: 8px;
+  row-gap: 6px;
+}
+.compared dt { color: var(--dp-text-dim); }
+.compared dd:last-child { color: var(--warn); }
+.raw summary {
+  cursor: pointer;
+  padding-block: 6px;
+  color: var(--dp-accent);
+}
+.fingerprint.scrollable span::after { content: ' ↔ scroll'; color: var(--dp-text-dim); }
+@media (max-width: 480px) {
+  #trace-nav { gap: 4px; font-size: var(--fs-micro); }
+  #trace-nav .dp-row { gap: 6px; }
+  .heading .dp-head { font-size: 18px; }
+}

@@ -100,11 +100,33 @@ export default async function checkDemo(page) {
         await checkWidth('conflict');
         check((await el('#probe-result').textContent()).includes(change), 'Visible changed value');
         await el('#compare-link').click();
-        check(await el('#events:focus').count(), 'Trace link focus');
-        check(await el('#trace .conflict code').count() === 2, 'Fingerprint pair');
+        check(await el('#conflict-event:focus').count(), 'Conflict heading focus');
+        const pair = el('#trace .conflict dd');
+        check(await pair.count() === 2, 'Compared fields');
+        for (const [index, value] of [hook ? 'invoice.paid' : '09:30–10:00', change].entries()) {
+          const field = pair.nth(index);
+          check(await field.textContent() === value, 'Compared field value');
+          const painted = await field.evaluate(element => {
+            const rect = element.getBoundingClientRect();
+            const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+            return element.checkVisibility({opacityProperty: true, visibilityProperty: true}) &&
+              element.contains(top) && element.scrollWidth <= element.clientWidth;
+          });
+          check(painted, 'Compared value is not visible in trace');
+        }
+        await test.keyboard.press('Tab');
+        check(await el('#trace .conflict summary:focus').count(), 'Raw comparison follows heading');
+        await test.keyboard.press('Enter');
         const code = el('#trace .conflict code').last();
-        await code.focus();
-        await test.keyboard.press('End');
+        await test.waitForFunction(() => {
+          const line = document.querySelector('.conflict code:last-of-type');
+          return line.scrollWidth <= line.clientWidth || line.tabIndex === 0;
+        });
+        if (await code.evaluate(line => line.scrollWidth > line.clientWidth)) {
+          await code.focus();
+          await test.keyboard.press('End');
+          await test.waitForFunction(() => document.activeElement.scrollLeft > 0);
+        }
         await checkWidth('fingerprints');
         const { baseline, current } = await exportRun();
         check(JSON.stringify(before.current) === JSON.stringify(baseline), 'Baseline changed');
@@ -116,6 +138,21 @@ export default async function checkDemo(page) {
         await el('#trace').focus();
         await test.keyboard.press('Home');
         await test.waitForFunction(() => document.querySelector('#trace').scrollTop === 0);
+        await el('#view-baseline').click();
+        await equal('#trace-title', 'Baseline trace');
+        check(await el('#visits tr').count() === retries + 1, 'Baseline records');
+        check(!await el('.conflict').count(), 'Baseline trace only');
+        await el('#view-fixed').click();
+        await equal('#records-title', 'Idempotent records');
+        check(await el('#visits tr').count() === 1, 'Protected records');
+        for (const [button, row] of [['first', ':first-child'], ['latest', ':last-child'], ['jump-conflict', '.conflict']]) {
+          await el('#' + button).click();
+          check(await el('#trace li' + row + ' h3:focus').count(), button + ' event focus');
+        }
+        await el('#retry-more').click();
+        await equal('#run-status', 'Confirmed');
+        check(!/409/.test(await el('#announcement').textContent()), 'Latest retry announcement');
+        check((await exportRun()).current.trace.at(-1).title.includes('200 received'), 'Latest response');
         await el('#reset').click();
         check(await el('#export').isDisabled() && await el('#trace').isHidden(), 'Reset');
       }

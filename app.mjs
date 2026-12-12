@@ -249,32 +249,89 @@ function showActions(webhook, fixed, checks) {
 function fingerprintLine(label, value) {
   const line = node('p', 'fingerprint');
   const code = node('code', '', value);
-  code.setAttribute('tabindex', '0');
   code.setAttribute('aria-label', label);
+  code.addEventListener('keydown', event => {
+    if (event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    code.scrollLeft = event.key === 'Home' ? 0 : code.scrollWidth;
+  });
   line.append(node('span', '', label + ': '), code);
   return line;
 }
 
-function showEvidence(webhook) {
+function comparison(event) {
+  const values = node('dl', 'compared');
+  const [stored, incoming] = changedPayload(event);
+  values.append(node('dt', '', 'Stored'), node('dd', '', stored),
+    node('dt', '', 'Incoming'), node('dd', '', incoming));
+  const raw = node('details', 'raw');
+  raw.append(node('summary', '', 'Raw fingerprints'),
+    fingerprintLine('Stored fingerprint', event.storedFingerprint),
+    fingerprintLine('Incoming fingerprint', event.fingerprint));
+  return [values, raw];
+}
+
+function updateRange() {
+  const trace = $('#trace');
+  const rows = trace.children;
+  if (!rows.length) return;
+  const top = trace.scrollTop;
+  const bottom = top + trace.clientHeight;
+  let start = 0;
+  let end = rows.length - 1;
+  while (start < end && rows[start].offsetTop + rows[start].offsetHeight <= top) start++;
+  while (end > start && rows[end].offsetTop >= bottom) end--;
+  $('#range').textContent = `Showing ${start + 1}–${end + 1} of ${rows.length}`;
+}
+
+function jumpTo(row) {
+  const target = row.querySelector('h3');
+  target.focus({preventScroll: true});
+  $('#trace').scrollTop = row.offsetTop;
+  row.scrollIntoView({block: 'nearest'});
+}
+
+const codeSizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(entries => {
+  for (const {target} of entries) {
+    const overflow = target.scrollWidth > target.clientWidth;
+    if (overflow) target.tabIndex = 0;
+    else target.removeAttribute('tabindex');
+    target.parentElement.classList.toggle('scrollable', overflow);
+  }
+  updateRange();
+});
+
+function showEvidence(run) {
+  const webhook = run.config.scenario === 'webhook';
+  const fixed = run.config.adapter === 'fixed';
+  const receiver = fixed ? 'Idempotent' : 'Baseline';
+  $('#trace-title').textContent = run.attempts ? receiver + ' trace' : 'Event trace';
+  $('#records-title').textContent = receiver + ' records';
+  $('#evidence-select').hidden = !baseline;
+  $('#view-baseline').setAttribute('aria-pressed', String(!fixed));
+  $('#view-fixed').setAttribute('aria-pressed', String(fixed));
+  $('#trace-nav').hidden = !run.attempts;
+  $('#jump-conflict').hidden = !run.conflict;
   const trace = $('#trace');
   const keyLabel = webhook ? 'Event ID' : 'Operation key';
-  $('#empty').hidden = !!state.attempts;
-  trace.hidden = !state.attempts;
-  if (!state.attempts || trace.dataset.adapter !== state.config.adapter) {
+  $('#empty').hidden = !!run.attempts;
+  trace.hidden = !run.attempts;
+  if (!run.attempts || trace.dataset.adapter !== run.config.adapter) {
     trace.replaceChildren();
   }
-  trace.dataset.adapter = state.config.adapter;
-  for (const event of state.trace.slice(trace.children.length)) {
+  trace.dataset.adapter = run.config.adapter;
+  for (const event of run.trace.slice(trace.children.length)) {
     const { kind, title, sequence, attempt, key, fingerprint } = event;
     const line = node('li', kind);
     const body = node('div');
-    body.append(node('strong', '', title));
+    const heading = node('h3', '', title);
+    heading.setAttribute('tabindex', '-1');
+    body.append(heading);
     if (kind === 'request') {
       body.append(node('p', '', keyLabel + ': ' + key), fingerprintLine('Payload fingerprint', fingerprint));
     } else if (kind === 'conflict') {
-      body.append(node('p', 'difference', changedPayload(event).join(' → ')),
-        fingerprintLine('Stored fingerprint', event.storedFingerprint),
-        fingerprintLine('Incoming fingerprint', fingerprint));
+      heading.id = 'conflict-event';
+      body.append(...comparison(event));
     } else {
       body.append(node('p', '', event.detail));
     }
@@ -284,20 +341,30 @@ function showEvidence(webhook) {
     trace.append(line);
   }
   trace.scrollTop = trace.scrollHeight;
-  $('#records').hidden = !state.visits.length;
+  $('#records').hidden = !run.visits.length;
   $('#record-type').textContent = webhook ? 'Application' : 'Visit';
-  $('#visits').replaceChildren(...state.visits.map(({ id, key }) => {
+  $('#visits').replaceChildren(...run.visits.map(({ id, key }) => {
     const row = node('tr');
     row.append(node('th', '', id), node('td', '', key));
     return row;
   }));
-  $('#receipts').replaceChildren(...Object.entries(state.receipts).map(([key, {id, fingerprint}]) => {
+  $('#receipts').replaceChildren(...Object.entries(run.receipts).map(([key, {id, fingerprint}]) => {
     const row = node('div', 'dp-block dp-ok');
     row.append(node('b', '', 'Receipt ' + id), node('p', '', keyLabel + ': ' + key),
       fingerprintLine('Fingerprint', fingerprint));
     return row;
   }));
+  codeSizes?.disconnect();
+  for (const code of document.querySelectorAll('.fingerprint code')) codeSizes?.observe(code);
+  updateRange();
 }
+
+$('#trace').addEventListener('scroll', updateRange);
+$('#first').addEventListener('click', () => jumpTo($('#trace').firstElementChild));
+$('#latest').addEventListener('click', () => jumpTo($('#trace').lastElementChild));
+$('#jump-conflict').addEventListener('click', () => jumpTo($('#trace .conflict')));
+$('#view-baseline').addEventListener('click', () => showEvidence(baseline));
+$('#view-fixed').addEventListener('click', () => showEvidence(state));
 
 function render() {
   const fixed = state.config.adapter === 'fixed';
@@ -306,7 +373,7 @@ function render() {
   showSample(webhook);
   showOutcome(webhook, fixed, checks);
   showActions(webhook, fixed, checks);
-  showEvidence(webhook);
+  showEvidence(state);
   updateSettings();
 }
 let lastTap = -Infinity;
@@ -346,9 +413,8 @@ $('#probe').addEventListener('click', () => {
 });
 probeValue.addEventListener('input', updateProbeButton);
 $('#compare-link').addEventListener('click', () => {
-  const trace = $('#trace');
-  const conflict = trace.querySelector('.conflict');
-  trace.scrollTop = conflict.offsetTop + conflict.offsetHeight - trace.clientHeight;
+  if ($('#trace').dataset.adapter !== 'fixed') showEvidence(state);
+  jumpTo($('#trace .conflict'));
 });
 function selectFault(fault) {
   for (const button of document.querySelectorAll('[data-fault]'))
