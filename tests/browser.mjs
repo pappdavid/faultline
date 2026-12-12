@@ -81,7 +81,7 @@ export default async function checkDemo(page) {
         await checkWidth('duplicate');
         const before = await exportRun();
         await el('#primary').click();
-        check(await el('#retry-more:focus').count(), 'Replay focus');
+        check(await el('#probe-value:focus').count(), 'Replay focus');
         await equal('#fixed-count', '1');
         await equal('#uniqueness', 'PASS');
         await el('#retry-more').click();

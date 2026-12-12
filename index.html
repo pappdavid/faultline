@@ -120,8 +120,8 @@
             <table class="dp-table" aria-label="Receiver comparison">
               <thead><tr><th>Receiver</th><th>Attempts</th><th id="effect-label">Visits</th></tr></thead>
               <tbody>
-                <tr id="baseline"><th scope="row">Baseline</th><td id="baseline-attempts"></td><td id="baseline-count"></td></tr>
-                <tr id="fixed"><th scope="row">Idempotent</th><td id="fixed-attempts"></td><td id="fixed-count"></td></tr>
+                <tr id="baseline"><th scope="row">Baseline</th><td id="baseline-attempts"></td><td><span id="baseline-count"></span><span class="duplicate" id="baseline-duplicate" hidden>duplicate</span></td></tr>
+                <tr id="fixed"><th scope="row">Idempotent</th><td id="fixed-attempts"></td><td><span id="fixed-count"></span><span class="duplicate" id="fixed-duplicate" hidden>duplicate</span></td></tr>
               </tbody>
             </table>
             <dl class="checks dp-entry">

@@ -112,13 +112,19 @@ test('fixed replay and conflict keep focus usable and announce the conflict', as
   primary.click();
   primary.click();
   primary.click();
-  assert.equal(document.activeElement, elements.get('#retry-more'));
+  assert.equal(document.activeElement, elements.get('#probe-value'));
   elements.get('#probe').click();
   assert.equal(document.activeElement, elements.get('#retry-more'));
   assert.match(
     elements.get('#announcement').textContent,
     /409.*original visit preserved/i
   );
+  elements.get('#retry-more').click();
+  assert.equal(elements.get('#run-status').textContent, 'Confirmed');
+  assert.match(elements.get('#announcement').textContent, /VIS-742 confirmed/);
+  assert.doesNotMatch(elements.get('#announcement').textContent, /409/);
+  assert.match(elements.get('#probe-result').textContent, /Attempt 3 · 409/);
+  assert.match(elements.get('#trace').children.at(-1).textContent, /200 received/);
 });
 
 test('fault controls move the break in the diagram and reset the run', async () => {
@@ -233,7 +239,7 @@ test('webhook scenario displays duplicate delivery and fixed replay', async () =
   assert.match(elements.get('#receipts').textContent, /EVT-619/);
   assert.equal(elements.get('#key-label').textContent, 'Event ID');
   assert.match(elements.get('#trace').textContent, /Event ID: EVT-619/);
-  assert.match(elements.get('#announcement').textContent, /1 event application\./);
+  assert.match(elements.get('#announcement').textContent, /Baseline 2 applications · Idempotent 1 application/);
   elements.get('#probe').click();
   assert.equal(elements.get('#conflictRejected').textContent, 'PASS');
   assert.match(elements.get('#probe-result').textContent, /Original event application preserved/);

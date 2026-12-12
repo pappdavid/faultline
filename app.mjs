@@ -93,10 +93,14 @@ function showSample(webhook) {
   );
 }
 
-function changedPayload() {
-  const { scenario } = state.config;
-  const original = fixtures[scenario][changedField(scenario)];
-  return original + ' → ' + probeValue.value.trim();
+function changedPayload(event) {
+  const index = state.config.scenario === 'webhook' ? 1 : 2;
+  return [event.storedFingerprint, event.fingerprint].map(value => JSON.parse(value)[index]);
+}
+
+function effectCount(run, webhook) {
+  const count = run.visits.length;
+  return count + ' ' + (webhook ? 'application' : 'visit') + (count === 1 ? '' : 's');
 }
 
 function showOutcome(webhook, fixed, checks) {
@@ -104,13 +108,17 @@ function showOutcome(webhook, fixed, checks) {
   const count = visits.length;
   const result = webhook ? 'application' : 'visit';
   const effects = count + ' ' + (webhook ? 'event application' : 'visit') + (count === 1 ? '' : 's');
-  const message = conflict ? `409 · Original ${webhook ? 'event application' : 'visit'} preserved.`
+  const refusal = conflict && state.trace.find(event => event.kind === 'conflict');
+  const rejected = state.trace.at(-1)?.kind === 'conflict';
+  const comparison = fixed
+    ? `Baseline ${effectCount(baseline, webhook)} · Idempotent ${effectCount(state, webhook)}` : '';
+  const message = rejected ? `409 · Original ${webhook ? 'event application' : 'visit'} preserved.`
     : !attempts ? 'Ready to send.'
     : !count ? 'Nothing reached the receiver.'
     : !observedId ? webhook ? 'Event applied. Acknowledgement lost.' : 'Visit saved. Response lost.'
     : count > 1 ? `${effects} for one ${webhook ? 'event' : 'booking'}.`
     : `${observedId} confirmed. One ${result} in ${attempts} ${attempts === 1 ? 'attempt' : 'attempts'}.`;
-  const [tone, label] = conflict ? ['err', '409 Conflict']
+  const [tone, label] = rejected ? ['err', '409 Conflict']
     : !attempts ? ['info', 'Ready']
     : !observedId ? ['warn', 'Timeout']
     : count > 1 ? ['err', 'Duplicate']
@@ -118,15 +126,15 @@ function showOutcome(webhook, fixed, checks) {
   status($('#run-status'), tone, label);
   $('#outcome').hidden = !attempts;
   $('#adapter-label').textContent = fixed ? 'Idempotent receiver' : 'Baseline receiver';
-  $('#state-callout').textContent = conflict ? `Rejected the change. Kept ${observedId}.` : message;
-  $('#quick-result').hidden = !attempts || conflict;
-  status($('#quick-result'), tone, message);
+  $('#state-callout').textContent = rejected ? `Rejected the change. Kept ${observedId}.` : message;
+  $('#quick-result').hidden = !attempts;
+  status($('#quick-result'), tone, fixed ? comparison + (conflict ? ' · ' + label : '') : message);
   $('#compare-link').hidden = $('#probe-result').hidden = !conflict;
   if (conflict) {
     $('#probe-result').replaceChildren(
-      node('b', '', message),
-      node('span', '', 'Receipt ' + observedId + ' unchanged.'),
-      node('span', 'difference', changedPayload())
+      node('b', '', `Attempt ${refusal.attempt} · 409 Conflict`),
+      node('span', '', `Original ${webhook ? 'event application' : 'visit'} preserved · ${observedId}`),
+      node('span', 'difference', changedPayload(refusal).join(' → '))
     );
   } else {
     $('#probe-result').replaceChildren();
@@ -136,6 +144,7 @@ function showOutcome(webhook, fixed, checks) {
   for (const [id, run] of [['baseline', baseline || state], ['fixed', fixed && state]]) {
     $('#' + id + '-attempts').textContent = run ? run.attempts : '—';
     $('#' + id + '-count').textContent = run ? run.visits.length : '—';
+    $('#' + id + '-duplicate').hidden = !run || run.visits.length < 2;
     $('#' + id).className = run === state ? 'dp-highlight' : '';
   }
   $('#completion-label').textContent = webhook ? 'Acknowledgement received' : 'Visit confirmed';
@@ -147,7 +156,7 @@ function showOutcome(webhook, fixed, checks) {
     else status($('#' + key), 'pending', 'Not run');
   }
   $('#announcement').textContent = !attempts ? 'Experiment reset. ' + $('#scenario-note').textContent
-    : `${$('#adapter-label').textContent}. ${message} ${effects}. Confirmation ${checks.completion ? 'passes' : 'fails'}. Uniqueness ${checks.uniqueness ? 'passes' : 'fails'}.`;
+    : `${$('#adapter-label').textContent}. ${message} ${comparison || effects}. Confirmation ${checks.completion ? 'passes' : 'fails'}. Uniqueness ${checks.uniqueness ? 'passes' : 'fails'}.`;
 }
 
 function showActions(webhook, fixed, checks) {
@@ -167,6 +176,10 @@ function showActions(webhook, fixed, checks) {
   } else {
     primary.textContent = 'Replay with idempotency';
   }
+  const batch = retries === 1 ? 'Retry once' : `Retry ${retries} times`;
+  $('#retry-more').textContent = state.conflict
+    ? `Retry original ${webhook ? 'delivery' : 'request'} × ${retries}`
+    : (fixed ? 'Idempotent' : 'Baseline') + ' · ' + batch;
   $('#retry-more').hidden = !retried;
   $('#retry-more').className = fixed && (!stableKey || state.conflict) ? 'dp-btn dp-primary' : 'dp-btn';
   $('#export').disabled = ready;
@@ -209,7 +222,7 @@ function showEvidence(webhook) {
     if (kind === 'request') {
       body.append(node('p', '', keyLabel + ': ' + key), fingerprintLine('Payload fingerprint', fingerprint));
     } else if (kind === 'conflict') {
-      body.append(node('p', 'difference', changedPayload()),
+      body.append(node('p', 'difference', changedPayload(event).join(' → ')),
         fingerprintLine('Stored fingerprint', event.storedFingerprint),
         fingerprintLine('Incoming fingerprint', fingerprint));
     } else {
@@ -245,7 +258,16 @@ function render() {
   showActions(webhook, fixed, checks);
   showEvidence(webhook);
 }
-$('#primary').addEventListener('click', () => {
+let lastTap = -Infinity;
+function repeatedActivation(event) {
+  if (event?.pointerType !== 'touch') return event?.detail > 1;
+  const repeated = event.timeStamp - lastTap < 350;
+  lastTap = event.timeStamp;
+  return repeated;
+}
+
+$('#primary').addEventListener('click', event => {
+  if (repeatedActivation(event)) return;
   const moveFocus =
     document.activeElement === $('#primary') && state.phase === 'retried';
   if (state.phase === 'ready') state = sendFirst(state);
@@ -255,9 +277,10 @@ $('#primary').addEventListener('click', () => {
     state = replayFixed(state);
   }
   render();
-  if (moveFocus && $('#primary').disabled) $('#retry-more').focus();
+  if (moveFocus) ($('#probe').hidden ? $('#retry-more') : probeValue).focus();
 });
-$('#retry-more').addEventListener('click', () => {
+$('#retry-more').addEventListener('click', event => {
+  if (repeatedActivation(event)) return;
   state = retry(state);
   render();
 });
