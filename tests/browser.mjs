@@ -36,7 +36,87 @@ export default async function checkDemo(page) {
     for await (const chunk of stream) body += chunk;
     return JSON.parse(body);
   }
+  async function checkStartup() {
+    // Use a separate page for the deliberately failed script request.
+    const loading = await page.context().browser().newPage();
+    loading.setDefaultTimeout(4500);
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    try {
+      await loading.route('**/faultline.js', async route => {
+        await pending;
+        await route.abort();
+      }, { times: 1 });
+      await loading.goto(origin + '/index.html', { waitUntil: 'commit' });
+      await loading.locator('#startup-message').waitFor();
+      check(await loading.locator('#primary').isDisabled(), 'Disabled during startup');
+      check(await loading.locator('#revision').isHidden(), 'Build hidden until ready');
+      release();
+      await loading.locator('#reload').waitFor();
+      check(await loading.locator('#primary').isDisabled(), 'Disabled after failed startup');
+      await loading.locator('#reload').click();
+      await loading.locator('#primary:enabled').waitFor();
+    } finally {
+      release();
+      await loading.close();
+    }
+  }
+
+  async function checkRunChanges() {
+    const key = el('#operation-id');
+    for (const invalid of ['', '   ', '\u200b'.repeat(5), 'A'.repeat(65)]) {
+      await key.fill(invalid);
+      check(await key.inputValue() === invalid, 'Retain the complete input');
+      check(await el('#primary').isDisabled() && await el('#key-error').isVisible(), 'Invalid operation key');
+    }
+    await el('#restore').click();
+    check(await key.inputValue() === 'WORK-318', 'Restore sample');
+    const before = await el('#reset').boundingBox();
+    for (const clickCount of [2, 3]) {
+      await el('#primary').click({ clickCount, position: { x: 16, y: 16 } });
+      await equal('#run-status', 'Timeout');
+      await equal('#baseline-attempts', '1');
+      const after = await el('#reset').boundingBox();
+      check(before.x === after.x && before.y === after.y, 'Reset stays put');
+      if (clickCount === 2) await el('#reset').click();
+    }
+    await el('#primary').click();
+    check(await key.evaluate(e => e.readOnly), 'Lock active key');
+    await el('[data-fault=after]').click();
+    await equal('#baseline-count', '2');
+    await el('#change-key').click();
+    await key.fill(' WORK-318 ');
+    check(await el('#start-new').isDisabled(), 'Ignore normalized key');
+    await key.fill('OTHER-123');
+    check(await el('#primary').isHidden(), 'Suspend replay while editing');
+    const first = await exportRun();
+    check(first.current.visits.length === 2 && first.current.visits[0].key === 'WORK-318', 'Export locked key');
+    await el('#cancel').click();
+    await el('#primary').click();
+    await el('[data-fault=after]').click();
+    await equal('#fixed-count', '1');
+    const replay = await exportRun();
+    await el('#retries').selectOption('5');
+    await el('#stable-key').uncheck();
+    await el('[data-fault=before]').click();
+    await el('#scenario').selectOption('webhook');
+    check(await el('#pending').isVisible(), 'Stage config changes');
+    check(await el('#actions').isHidden(), 'Suspend actions until settings are applied');
+    check(JSON.stringify(await exportRun()) === JSON.stringify(replay), 'Keep evidence while editing');
+    await el('#cancel').click();
+    check(await key.inputValue() === 'WORK-318' && await el('#stable-key').isChecked(), 'Cancel settings');
+    await el('#change-key').click();
+    await key.fill('NEW-123');
+    await el('#start-new').click();
+    await equal('#run-status', 'Ready');
+    check(await el('#export').isDisabled(), 'Clear after explicit restart');
+    await el('#primary').click();
+    await equal('#fixture-key', 'NEW-123');
+    await el('#reset').click();
+    await el('#restore').click();
+  }
   try {
+    await checkStartup();
     await test.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.origin !== origin || !url.pathname.startsWith(base)) {
@@ -56,6 +136,7 @@ export default async function checkDemo(page) {
       await test.keyboard.press('Tab');
       await test.keyboard.press('Enter');
       check(await el('#workbench:focus').count(), 'Skip link focus');
+      await checkRunChanges();
       for (const [fault, count] of [['before', '0'], ['none', '1'], ['after', '1']]) {
         await el('[data-fault="' + fault + '"]').tap();
         await el('#primary').tap();
@@ -84,10 +165,17 @@ export default async function checkDemo(page) {
         check(await el('#probe-value:focus').count(), 'Replay focus');
         await equal('#fixed-count', '1');
         await equal('#uniqueness', 'PASS');
+        check(await el('#compare-link').isHidden() && await el('#jump-conflict').isHidden(), 'No refusal yet');
+        const comparison = await el('#quick-result').textContent();
+        check(comparison.includes('Baseline ' + (retries + 1)) && comparison.includes('Idempotent 1'), 'Replay comparison');
+        if (width === 390) {
+          const box = await el('#quick-result').boundingBox();
+          check(box.y >= 32 && box.y + box.height <= 744, 'Comparison in phone viewport');
+        }
         await el('#retry-more').click();
         await checkWidth('replay');
         const input = test.getByLabel(hook ? 'New event type' : 'New time window');
-        for (const value of ['', hook ? 'invoice.paid' : '09:30–10:00']) {
+        for (const value of ['', 'Y'.repeat(65), hook ? 'invoice.paid' : '09:30–10:00']) {
           await input.fill(value);
           check(await el('#probe').isDisabled() && await el('#probe-help').isVisible(), 'Invalid payload');
         }
@@ -167,6 +255,14 @@ export default async function checkDemo(page) {
     await el('.dp-footer a[href="#workbench"]').click();
     await equal('#fixed-count', '3');
     check(await el('#workbench:focus').count(), 'Return to experiment');
+    await test.reload();
+    await test.keyboard.press('j');
+    check(await el('.dp-tab:focus').count(), 'J enters navigation');
+    await test.keyboard.press('k');
+    check(await el('.dp-tab[aria-current]:focus').count(), 'K returns to Projects');
+    await el('#operation-id').focus();
+    await test.keyboard.type('jk');
+    check(await el('#operation-id:focus').count(), 'Leave text entry alone');
     await test.addInitScript(() => localStorage.setItem('dp-theme-profile', 'cyan'));
     await test.reload();
     check(await el('html[data-theme-profile="cyan"]').count(), 'Saved profile');

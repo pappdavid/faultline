@@ -145,7 +145,7 @@
   .settings { grid-template-columns: minmax(0, 1fr); }
 }
 
-#workbench .dp-actions {
+#workbench .dp-actions:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: stretch;
@@ -182,6 +182,7 @@
 #workbench #evidence-select button { padding-inline: var(--sp-3); }
 #trace h3 { font: inherit; font-weight: var(--w-bold); }
 #trace h3:focus { outline-offset: 1px; }
+#conflict-event { scroll-margin-block-start: min(32vh, 220px); }
 .compared {
   display: grid;
   grid-template-columns: 10ch minmax(0, 1fr);
@@ -202,7 +203,7 @@
   .heading .dp-head { font-size: 18px; }
 }
 
-.links a, .dp-footer a, .dp-links a, #compare-link, #trace-nav button {
+.links a, .dp-footer a, .dp-links a, #compare-link:not([hidden]), #trace-nav button:not([hidden]) {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
