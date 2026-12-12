@@ -17,29 +17,85 @@ let baseline = null;
 const fixtures = { booking: BOOKING, webhook: WEBHOOK };
 const config = () => ({
   scenario: $('#scenario').value,
-  operationId: $('#operation-id').value.trim() || fixtures[$('#scenario').value].operation,
+  operationId: $('#operation-id').value.trim(),
   fault: $('[data-fault][aria-pressed="true"]').dataset.fault,
   stableKey: $('#stable-key').checked,
   retries: Number($('#retries').value)
 });
 const probeValue = $('#probe-value');
+const operation = $('#operation-id');
+let editingKey = false;
+
+function inputError(value, name) {
+  if (value.length > 128 || Array.from(value).length > 64) return `Shorten the ${name} to 64 characters or fewer.`;
+  if (!/[^\s\p{C}\p{Default_Ignorable_Code_Point}]/u.test(value)) return `Enter a visible ${name}.`;
+  return '';
+}
+
 function updateProbeButton() {
   const { scenario } = state.config;
   const original = fixtures[scenario][changedField(scenario)];
-  const replacement = probeValue.value.trim();
-  const invalid = !replacement || replacement === original;
-  $('#probe').disabled = state.conflict || invalid;
-  $('#probe-help').hidden = !invalid;
-  $('#probe-help').textContent = invalid ? `Enter a value different from ${original}.` : '';
-  probeValue.setAttribute('aria-invalid', String(invalid));
+  const error = inputError(probeValue.value, 'replacement') ||
+    (probeValue.value.trim() === original ? `Enter a value different from ${original}.` : '');
+  $('#probe').disabled = state.conflict || !!error;
+  $('#probe-help').hidden = !error;
+  $('#probe-help').textContent = error;
+  probeValue.setAttribute('aria-invalid', String(!!error));
 }
 
-function reset() {
-  state = createRun(config());
-  $('#operation-id').value = state.config.operationId;
+function reset(settings = config()) {
+  state = createRun(settings);
+  operation.value = state.config.operationId;
   probeValue.value = changedValue(state.config.scenario);
   baseline = null;
+  editingKey = false;
+  lastTap = -Infinity;
   render();
+}
+
+function updateSettings() {
+  const draft = config();
+  const webhook = draft.scenario === 'webhook';
+  const name = webhook ? 'event ID' : 'operation key';
+  const error = inputError(operation.value, name);
+  const started = !!state.attempts;
+  const dirty = Object.keys(draft).some(key => draft[key] !== state.config[key]);
+  const pending = started && (dirty || editingKey);
+  operation.readOnly = started && !pending;
+  operation.setAttribute('aria-invalid', String(!!error));
+  $('#key-error').hidden = !error;
+  $('#key-error').textContent = error;
+  $('#change-key').hidden = !operation.readOnly;
+  $('#change-key').textContent = webhook ? 'Change event ID' : 'Change key';
+  $('#restore').hidden = operation.readOnly || operation.value === fixtures[draft.scenario].operation;
+  $('#operation-id-label').textContent = webhook ? 'Event ID' : 'Operation key';
+  $('#stable-label').textContent = 'Keep the same ' + name;
+  $('#key-warning').hidden = draft.stableKey;
+  $('#key-warning').textContent = webhook
+    ? 'Each retry gets a new event ID. The receiver applies each one.'
+    : 'Each retry gets a new key. The receiver creates a visit for each key.';
+  $('#pending').hidden = !pending;
+  $('#start-new').disabled = !!error || !dirty;
+  $('#actions').hidden = pending;
+  if (pending) {
+    $('#guidance').hidden = $('#probe-setting').hidden = $('#quick-result').hidden = true;
+  }
+  if (!started) $('#primary').disabled = !!error;
+}
+
+function changeSettings() {
+  const draft = config();
+  if (!state.attempts && !inputError(operation.value, 'key')) {
+    state = createRun(draft);
+    probeValue.value = changedValue(draft.scenario);
+    showSample(draft.scenario === 'webhook');
+    showOutcome(draft.scenario === 'webhook', false, assertions(state));
+    showActions(draft.scenario === 'webhook', false, assertions(state));
+  } else if (state.attempts && !editingKey) {
+    showActions(state.config.scenario === 'webhook', !!baseline, assertions(state));
+    $('#quick-result').hidden = false;
+  }
+  updateSettings();
 }
 
 function node(tag, className = '', text = '') {
@@ -55,7 +111,7 @@ function status(el, tone, text) {
 }
 
 function showSample(webhook) {
-  const { scenario, fault, stableKey, operationId } = state.config;
+  const { scenario, fault, operationId } = state.config;
   const fixture = fixtures[scenario];
   const key = webhook ? 'Event ID' : 'Operation key';
   $('#request').textContent = webhook ? 'Webhook delivery' : 'POST /visits';
@@ -63,16 +119,10 @@ function showSample(webhook) {
   $('#fixture-service').textContent = fixture.service;
   $('#fixture-slot').textContent = fixture.slot;
   $('#probe-value-label').textContent = webhook ? 'New event type' : 'New time window';
-  $('#operation-id-label').textContent = $('#record-key').textContent = key;
+  $('#record-key').textContent = key;
   $('#key-label').textContent = webhook ? key : 'Operation';
   $('#payload-label').textContent = webhook ? 'Event type' : 'Service';
   $('#time-label').textContent = webhook ? 'Occurred at' : 'Time window';
-  $('#stable-label').textContent = 'Keep the same ' + (webhook ? 'event ID' : 'operation key');
-  $('#key-warning').hidden = stableKey;
-  $('#key-warning').textContent = webhook
-    ? 'Each retry gets a new event ID. The receiver applies each one.'
-    : 'Each retry gets a new key. The receiver creates a visit for each key.';
-
   $('#path').hidden = !!state.attempts;
   $('#scenario-note').textContent = (webhook ? {
     after: 'The receiver applies the event, then loses the acknowledgement.',
@@ -257,6 +307,7 @@ function render() {
   showOutcome(webhook, fixed, checks);
   showActions(webhook, fixed, checks);
   showEvidence(webhook);
+  updateSettings();
 }
 let lastTap = -Infinity;
 function repeatedActivation(event) {
@@ -270,7 +321,10 @@ $('#primary').addEventListener('click', event => {
   if (repeatedActivation(event)) return;
   const moveFocus =
     document.activeElement === $('#primary') && state.phase === 'retried';
-  if (state.phase === 'ready') state = sendFirst(state);
+  if (state.phase === 'ready') {
+    state = sendFirst(createRun(config()));
+    operation.value = state.config.operationId;
+  }
   else if (state.phase === 'sent') state = retry(state);
   else if (state.config.adapter === 'baseline') {
     baseline = structuredClone(state);
@@ -296,19 +350,51 @@ $('#compare-link').addEventListener('click', () => {
   const conflict = trace.querySelector('.conflict');
   trace.scrollTop = conflict.offsetTop + conflict.offsetHeight - trace.clientHeight;
 });
-$('#reset').addEventListener('click', reset);
+function selectFault(fault) {
+  for (const button of document.querySelectorAll('[data-fault]'))
+    button.setAttribute('aria-pressed', String(button.dataset.fault === fault));
+}
+
+$('#reset').addEventListener('click', () => reset({ ...state.config, adapter: 'baseline' }));
+$('#change-key').addEventListener('click', () => {
+  editingKey = true;
+  updateSettings();
+  operation.focus();
+});
+$('#restore').addEventListener('click', () => {
+  operation.value = fixtures[$('#scenario').value].operation;
+  changeSettings();
+  operation.focus();
+});
+$('#start-new').addEventListener('click', () => {
+  reset();
+  $('#primary').focus();
+});
+$('#cancel').addEventListener('click', () => {
+  const { scenario, operationId, retries, stableKey, fault } = state.config;
+  $('#scenario').value = scenario;
+  operation.value = operationId;
+  $('#retries').value = String(retries);
+  $('#stable-key').checked = stableKey;
+  selectFault(fault);
+  editingKey = false;
+  render();
+  $('#change-key').focus();
+});
 for (const button of document.querySelectorAll('[data-fault]'))
   button.addEventListener('click', () => {
-    for (const b of document.querySelectorAll('[data-fault]')) {
-      b.setAttribute('aria-pressed', String(b === button));
-    }
-    reset();
+    if (config().fault === button.dataset.fault) return;
+    selectFault(button.dataset.fault);
+    changeSettings();
   });
-for (const el of [$('#stable-key'), $('#retries'), $('#operation-id')])
-  el.addEventListener('change', reset);
+for (const el of [$('#stable-key'), $('#retries'), operation])
+  el.addEventListener('change', changeSettings);
+operation.addEventListener('input', changeSettings);
 $('#scenario').addEventListener('change', () => {
-  $('#operation-id').value = fixtures[$('#scenario').value].operation;
-  reset();
+  const { scenario, operationId } = state.config;
+  operation.value = state.attempts && $('#scenario').value === scenario
+    ? operationId : fixtures[$('#scenario').value].operation;
+  changeSettings();
 });
 $('#export').addEventListener('click', () => {
   const blob = new Blob(

@@ -75,12 +75,28 @@
               <button data-fault="before" aria-pressed="false">Before commit</button>
               <button data-fault="none" aria-pressed="false">No fault</button>
             </fieldset>
-            <label class="dp-field"><span id="operation-id-label">Operation key</span>
-              <input id="operation-id" type="text" maxlength="64" value="WORK-318" spellcheck="false">
-            </label>
+            <div class="key-field">
+              <div class="dp-row heading">
+                <label for="operation-id" id="operation-id-label">Operation key</label>
+                <span id="limit">64 characters max</span>
+                <button id="restore" class="inline" hidden>Restore sample</button>
+                <button id="change-key" class="inline" hidden>Change key</button>
+              </div>
+              <div class="dp-field">
+                <input id="operation-id" type="text" value="WORK-318" spellcheck="false" aria-describedby="limit key-error">
+              </div>
+              <p id="key-error" role="status" hidden></p>
+            </div>
             <label class="dp-check"><input id="stable-key" type="checkbox" checked><span id="stable-label"></span></label>
             <p id="key-warning" class="dp-warn" hidden></p>
-            <div class="dp-actions">
+            <div class="dp-stack" id="pending" hidden>
+              <p class="dp-note" role="status">Results and export still show the previous run. Starting over clears both.</p>
+              <div class="dp-row">
+                <button class="dp-btn dp-primary" id="start-new">Start new run</button>
+                <button class="dp-btn" id="cancel">Cancel</button>
+              </div>
+            </div>
+            <div class="dp-actions" id="actions">
               <button class="dp-btn dp-primary" id="primary">Send &amp; lose response</button>
               <button class="dp-btn" id="retry-more" hidden>Retry again</button>
               <button class="dp-btn" id="reset" aria-label="Reset experiment">Reset</button>
@@ -88,8 +104,8 @@
             <p id="quick-result" class="dp-note" hidden></p>
             <p class="dp-note" id="guidance"></p>
             <div class="dp-stack" id="probe-setting" hidden>
-              <label class="dp-field" id="probe-field"><span id="probe-value-label"></span>
-                <input id="probe-value" type="text" maxlength="64" aria-describedby="probe-help">
+              <label class="dp-field" id="probe-field"><span><span id="probe-value-label"></span> <small>· 64 characters max</small></span>
+                <input id="probe-value" type="text" aria-labelledby="probe-value-label" aria-describedby="probe-help">
               </label>
               <p id="probe-help" role="status" class="dp-note" hidden></p>
               <button class="dp-btn dp-primary" id="probe">Test a changed payload</button>

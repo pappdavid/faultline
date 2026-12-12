@@ -76,6 +76,7 @@ async function setup() {
   }
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   for (const [, id] of html.matchAll(/ id="([^"]+)"/g)) elements.set('#' + id, new Element());
+  elements.get('#operation-id').value = 'WORK-318';
   elements.get('#scenario').value = 'booking';
   elements.get('#stable-key').checked = true;
   elements.get('#retries').value = '1';
@@ -127,14 +128,19 @@ test('fixed replay and conflict keep focus usable and announce the conflict', as
   assert.match(elements.get('#trace').children.at(-1).textContent, /200 received/);
 });
 
-test('fault controls move the break in the diagram and reset the run', async () => {
+test('fault changes keep evidence until a new run starts', async () => {
   const { elements, faults } = await setup();
   const flow = () => elements.get('#flow').children;
   assert.equal(flow().findIndex((step) => step.className === 'broken'), 3);
   const primary = elements.get('#primary');
   primary.click();
   assert.equal(elements.get('#visits').children.length, 1);
+  faults[0].click();
+  assert.equal(elements.get('#pending').hidden, true);
   faults[1].click();
+  assert.equal(elements.get('#export').disabled, false);
+  assert.equal(elements.get('#visits').children.length, 1);
+  elements.get('#start-new').click();
   assert.equal(flow().findIndex((step) => step.className === 'broken'), 1);
   assert.equal(elements.get('#export').disabled, true);
   primary.click();
@@ -142,6 +148,7 @@ test('fault controls move the break in the diagram and reset the run', async () 
   primary.click();
   assert.equal(elements.get('#visits').children.length, 1);
   faults[2].click();
+  elements.get('#start-new').click();
   assert.equal(flow().length, 5);
   assert.equal(flow().some((step) => step.className === 'broken'), false);
 });
@@ -246,6 +253,8 @@ test('webhook scenario displays duplicate delivery and fixed replay', async () =
   assert.match(elements.get('#conflict-label').textContent, /original application kept/i);
   assert.match(elements.get('#announcement').textContent, /Original event application preserved/);
   scenario.value = 'booking'; scenario.listeners.change();
+  assert.equal(elements.get('#export').disabled, false);
+  elements.get('#start-new').click();
   assert.equal(elements.get('#key-label').textContent, 'Operation');
   assert.equal(elements.get('#baseline-count').textContent, '0');
   assert.equal(elements.get('#receipts').textContent, '');
