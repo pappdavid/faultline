@@ -198,6 +198,10 @@ export default async function checkDemo(page) {
         for (const value of ['', 'Y'.repeat(65), hook ? 'invoice.paid' : '09:30–10:00']) {
           await input.fill(value);
           check(await el('#probe').isDisabled() && await el('#probe-help').isVisible(), 'Invalid payload');
+          if (width === 1280) {
+            const bottom = await el('#probe-help').evaluate(e => e.getBoundingClientRect().bottom + scrollY);
+            check(bottom <= 800, 'Payload correction fits the first desktop viewport');
+          }
         }
         const change = hook ? 'invoice.reconciled_' + '界'.repeat(45) : '16:40–17:10';
         await input.fill(change);

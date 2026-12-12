@@ -95,7 +95,13 @@
 #probe-setting { gap: var(--sp-2); }
 @media (min-width: 681px) {
   #probe-setting { grid-template-columns: minmax(0,1fr) auto; align-items: end; }
-  #probe-help { grid-column: 1 / -1; grid-row: 2; }
+  #probe-setting:has(#probe:not([hidden])) {
+    row-gap: var(--sp-1);
+    grid-template-rows: auto auto minmax(20px, auto);
+  }
+  #probe-field:not([hidden]) { display: contents; }
+  #probe-field > span { grid-column: 1 / -1; }
+  #probe-help { grid-column: 1 / -1; grid-row: 3; line-height: var(--lh-snug); }
   #probe-result, #compare-link { grid-column: 1 / -1; }
   #probe { padding-block: 8px; }
 }
