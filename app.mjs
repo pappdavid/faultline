@@ -66,7 +66,7 @@ function updateSettings() {
   $('#key-error').hidden = !error;
   $('#key-error').textContent = error;
   $('#change-key').hidden = !operation.readOnly;
-  $('#change-key').textContent = webhook ? 'Change event ID' : 'Change key';
+  $('#change-key').textContent = webhook ? 'Change ID for new run' : 'Change key for new run';
   $('#restore').hidden = operation.readOnly || operation.value === fixtures[draft.scenario].operation;
   $('#operation-id-label').textContent = webhook ? 'Event ID' : 'Operation key';
   $('#stable-label').textContent = 'Keep the same ' + name;
@@ -88,9 +88,9 @@ function changeSettings() {
   if (!state.attempts && !inputError(operation.value, 'key')) {
     state = createRun(draft);
     probeValue.value = changedValue(draft.scenario);
-    showSample(draft.scenario === 'webhook');
-    showOutcome(draft.scenario === 'webhook', false, assertions(state));
-    showActions(draft.scenario === 'webhook', false, assertions(state));
+    const webhook = draft.scenario === 'webhook';
+    showSample(webhook);
+    showActions(webhook, false, assertions(state));
   } else if (state.attempts && !editingKey) {
     showActions(state.config.scenario === 'webhook', !!baseline, assertions(state));
     $('#quick-result').hidden = false;
@@ -113,6 +113,9 @@ function status(el, tone, text) {
 function showSample(webhook) {
   const { scenario, fault, operationId } = state.config;
   const fixture = fixtures[scenario];
+  $('#effect-label').textContent = webhook ? 'Applied' : 'Visits';
+  $('#completion-label').textContent = webhook ? 'Acknowledgement received' : 'Visit confirmed';
+  $('#uniqueness-label').textContent = webhook ? 'Event applied once' : 'Exactly one visit';
   const key = webhook ? 'Event ID' : 'Operation key';
   $('#request').textContent = webhook ? 'Webhook delivery' : 'POST /visits';
   $('#fixture-key').textContent = operationId;
@@ -190,22 +193,19 @@ function showOutcome(webhook, fixed, checks) {
     $('#probe-result').replaceChildren();
   }
 
-  $('#effect-label').textContent = webhook ? 'Applied' : 'Visits';
   for (const [id, run] of [['baseline', baseline || state], ['fixed', fixed && state]]) {
     $('#' + id + '-attempts').textContent = run ? run.attempts : '—';
     $('#' + id + '-count').textContent = run ? run.visits.length : '—';
     $('#' + id + '-duplicate').hidden = !run || run.visits.length < 2;
     $('#' + id).className = run === state ? 'dp-highlight' : '';
   }
-  $('#completion-label').textContent = webhook ? 'Acknowledgement received' : 'Visit confirmed';
-  $('#uniqueness-label').textContent = webhook ? 'Event applied once' : 'Exactly one visit';
   $('#conflict-label').textContent = webhook ? 'Original application kept' : 'Original visit kept';
   $('#conflict-label').hidden = $('#conflictRejected').hidden = !conflict;
   for (const [key, pass] of Object.entries(checks)) {
     if (attempts) status($('#' + key), pass ? 'ok' : 'err', pass ? 'PASS' : 'FAIL');
     else status($('#' + key), 'pending', 'Not run');
   }
-  $('#announcement').textContent = !attempts ? 'Experiment reset. ' + $('#scenario-note').textContent
+  $('#announcement').textContent = !attempts ? 'Ready. ' + $('#scenario-note').textContent
     : `${$('#adapter-label').textContent}. ${message} ${comparison || effects}. Confirmation ${checks.completion ? 'passes' : 'fails'}. Uniqueness ${checks.uniqueness ? 'passes' : 'fails'}.`;
 }
 
@@ -481,3 +481,6 @@ $('#export').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 reset();
+$('#experiment').hidden = $('#events').hidden = $('#contract').hidden = false;
+$('#startup').hidden = true;
+$('#revision').hidden = false;

@@ -15,18 +15,17 @@
   </script>
   <link rel="stylesheet" href="./dp-demo.css">
   <link rel="stylesheet" href="./style.css">
-  <script defer src="./dist/faultline.js"></script>
 </head>
 <body>
   <a class="skip" href="#workbench">Skip to experiment</a>
   <canvas class="dp-gutters" aria-hidden="true"></canvas>
   <header class="dp-hud">
     <span><span class="hud-label">SYS.NAME:</span> <b>Faultline</b></span>
-    <span>BUILD: <b id="build"></b></span>
+    <span id="revision" hidden>BUILD: <b id="build"></b></span>
     <span class="runtime"><span class="hud-label">RUNTIME:</span> <b><span class="hud-label">JavaScript / </span>browser</b></span>
     <span class="dp-extra">NODE: <a href="https://davidpapp.dev/">davidpapp.dev</a></span>
     <a class="dp-hud-end dp-status dp-ok" href="https://github.com/pappdavid/faultline">
-      <span class="dp-dot"></span><span class="repo">github.com/pappdavid/faultline</span><span class="short-source">[source]</span>
+      <span class="dp-dot"></span><span class="repo">github.com/pappdavid/faultline</span><span class="short-source">pappdavid/faultline</span>
     </a>
   </header>
   <nav class="dp-nav" aria-label="Portfolio">
@@ -49,10 +48,19 @@
         </nav>
       </div>
       <div class="dp-body">
-        <section class="dp-grid" aria-labelledby="name">
+        <div class="dp-stack" id="startup" role="status">
+          <h1 class="dp-title">Faultline</h1>
+          <p id="startup-message" class="dp-status dp-info">Loading the experiment…</p>
+          <div><button class="dp-btn" id="reload" hidden>Reload</button></div>
+          <noscript>Enable JavaScript to run the experiment.</noscript>
+        </div>
+        <section class="dp-grid" id="experiment" hidden aria-labelledby="name">
           <div class="dp-stack">
-            <h1 class="dp-title" id="name">Faultline</h1>
-            <p class="dp-lead"><span class="dp-prompt" aria-hidden="true">&gt; </span>Retry a simulated booking or webhook. Check for duplicate records.</p>
+            <div class="dp-row heading">
+              <h1 class="dp-title" id="name">Faultline</h1>
+              <span class="phone-runtime">JavaScript / browser</span>
+            </div>
+            <p class="dp-lead"><span class="dp-prompt" aria-hidden="true">&gt; </span>Retry a fictional booking or webhook. Check for duplicate records.</p>
             <div class="settings">
               <label class="dp-field">Scenario
                 <select id="scenario">
@@ -97,9 +105,9 @@
               </div>
             </div>
             <div class="dp-actions" id="actions">
-              <button class="dp-btn dp-primary" id="primary">Send &amp; lose response</button>
+              <button class="dp-btn dp-primary" id="primary" disabled>Send &amp; lose response</button>
               <button class="dp-btn" id="retry-more" hidden>Retry again</button>
-              <button class="dp-btn" id="reset" aria-label="Reset experiment">Reset</button>
+              <button class="dp-btn" id="reset" aria-label="Reset experiment" title="Clear the trace and receiver records">Reset</button>
             </div>
             <p id="quick-result" class="dp-note" hidden></p>
             <p class="dp-note" id="guidance"></p>
@@ -152,7 +160,7 @@
           </section>
         </section>
 
-        <section id="events" tabindex="-1" class="dp-section dp-stack" aria-labelledby="trace-title">
+        <section hidden id="events" tabindex="-1" class="dp-section dp-stack" aria-labelledby="trace-title">
           <div class="dp-row heading">
             <h2 class="dp-head" id="trace-title">Event trace</h2>
             <button class="dp-btn" id="export" disabled>Evidence JSON</button>
@@ -162,7 +170,7 @@
               <button id="view-baseline" aria-pressed="false">Baseline</button>
               <button id="view-fixed" aria-pressed="true">Idempotent</button>
             </div>
-            <span class="dp-note">JSON includes both runs.</span>
+            <span class="dp-note">JSON saves both runs and checks.</span>
           </div>
           <div class="dp-row heading" id="trace-nav" hidden>
             <span id="range"></span>
@@ -185,7 +193,7 @@
           <div id="receipts" class="dp-stack"></div>
         </section>
 
-        <section id="contract" tabindex="-1" class="dp-section dp-stack" aria-labelledby="contract-title">
+        <section hidden id="contract" tabindex="-1" class="dp-section dp-stack" aria-labelledby="contract-title">
           <h2 class="dp-head" id="contract-title">Receiver contract</h2>
           <table class="dp-table">
             <thead><tr><th>Key and payload</th><th>Idempotent receiver</th></tr></thead>
@@ -195,21 +203,23 @@
               <tr><th scope="row">Changed fingerprint</th><td>Return 409 and keep the original receipt.</td></tr>
             </tbody>
           </table>
-          <p class="dp-note">The browser simulates each attempt with fictional data. Reset clears the run. Evidence JSON saves the events, receipts and checks for both runs after replay.</p>
+
         </section>
       </div>
     </div>
-    <footer class="dp-footer"><a href="./index.html" aria-label="Faultline home">[Faultline home]</a><a href="#workbench">[back to experiment]</a></footer>
+    <footer class="dp-footer"><a href="#workbench">[back to experiment]</a></footer>
   </main>
 
   <script>
     const tabs = [...document.querySelectorAll('.dp-tab')];
-    document.querySelector('.dp-nav').addEventListener('keydown', event => {
+    document.addEventListener('keydown', event => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       const delta = {j: 1, k: -1, ArrowRight: 1, ArrowLeft: -1}[event.key];
-      if (!delta) return;
+      const fromBody = event.target === document.body && (event.key === 'j' || event.key === 'k');
+      if (!delta || (!fromBody && !tabs.includes(event.target))) return;
+      const index = fromBody ? tabs.findIndex(tab => tab.hasAttribute('aria-current')) : tabs.indexOf(event.target);
       event.preventDefault();
-      tabs[(tabs.indexOf(event.target) + delta + tabs.length) % tabs.length].focus();
+      tabs[(index + delta + tabs.length) % tabs.length].focus();
     });
 
     // Only the two gutters receive points. The shell stays opaque.
@@ -234,6 +244,21 @@
     }
     drawGutters();
     addEventListener('resize', drawGutters);
+  </script>
+  <script id="bundle" defer src="./dist/faultline.js"></script>
+  <script>
+    const bundle = document.getElementById('bundle');
+    const reload = document.getElementById('reload');
+    reload.addEventListener('click', () => location.reload());
+    function checkStartup() {
+      if (document.getElementById('startup').hidden) return;
+      const message = document.getElementById('startup-message');
+      message.className = 'dp-status dp-err';
+      message.textContent = 'The experiment failed to load. Reload to try again.';
+      reload.hidden = false;
+    }
+    bundle.addEventListener('error', checkStartup);
+    bundle.addEventListener('load', checkStartup);
   </script>
 </body>
 </html>

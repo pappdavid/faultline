@@ -164,8 +164,9 @@ export default async function checkDemo(page) {
     }
     await el('a[href="#contract"]').click();
     check(await el('#contract:focus').count(), 'Contract focus');
-    await el('a[href="./index.html"]').click();
-    await equal('#run-status', 'Ready');
+    await el('.dp-footer a[href="#workbench"]').click();
+    await equal('#fixed-count', '3');
+    check(await el('#workbench:focus').count(), 'Return to experiment');
     await test.addInitScript(() => localStorage.setItem('dp-theme-profile', 'cyan'));
     await test.reload();
     check(await el('html[data-theme-profile="cyan"]').count(), 'Saved profile');
