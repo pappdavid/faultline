@@ -457,7 +457,7 @@ $('#cancel').addEventListener('click', () => {
   $('#stable-key').checked = stableKey;
   selectFault(fault);
   editingKey = false;
-  render();
+  changeSettings();
   $('#change-key').focus();
 });
 for (const button of document.querySelectorAll('[data-fault]'))

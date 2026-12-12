@@ -207,6 +207,16 @@ export default async function checkDemo(page) {
         check(await el('#retry-more:focus').count(), 'Conflict focus');
         await checkWidth('conflict');
         check((await el('#probe-result').textContent()).includes(change), 'Visible changed value');
+        await el('#view-baseline').click();
+        const savedTop = await el('#trace').evaluate(trace => {
+          trace.scrollTop = 42;
+          return trace.scrollTop;
+        });
+        check(savedTop > 0, 'Scrolled baseline trace');
+        await el('#retries').selectOption('1');
+        await el('#cancel').click();
+        await equal('#trace-title', 'Baseline trace');
+        check(await el('#trace').evaluate(trace => trace.scrollTop) === savedTop, 'Cancel keeps trace position');
         await el('#compare-link').click();
         check(await el('#conflict-event:focus').count(), 'Conflict heading focus');
         const pair = el('#trace .conflict dd');
