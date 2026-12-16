@@ -1,19 +1,29 @@
-# Faultline
+<h1 align="center">Faultline</h1>
 
-Faultline is a browser model of booking and webhook retries. Lose a request before the commit or a response after it, watch a naive retry create a duplicate, then replay the same failure against an idempotent receiver.
+<p align="center">Browser simulation · Bookings · Webhooks</p>
+<p align="center">
+  <a href="https://github.com/pappdavid/faultline/actions/workflows/ci.yml"><img src="https://github.com/pappdavid/faultline/actions/workflows/ci.yml/badge.svg?branch=main" alt="Build and test status"></a>
+</p>
 
-**[Run the demo locally](#run-it)**
+**[Open live demo ↗](https://davidpapp.dev/demos/faultline/index.html)** · [Inspect a run](#inspect-a-run) · [Local setup](#run-it) · [Tests](#test-it) · [Portfolio](https://davidpapp.dev/)
 
-![The Faultline booking workbench before a run](docs/screenshot.png)
+**The client timed out. Did the booking go through?** Faultline lets you drop a request or its response and inspect what each side knows. All visits, deliveries and receipts are simulated in the browser.
 
-Select **Send & lose response**, then **Retry**. The baseline now has two visits. Select **Replay with idempotency** to compare both receivers. The second receiver keeps one visit and returns the first receipt.
+## One timeout, two outcomes
+
+Choose **Send & lose response**, then **Retry**. Select **Replay with idempotency** to run the same failure against a receiver that stores the result with the operation key.
+
+| What happens | Baseline | Idempotent receiver |
+| --- | --- | --- |
+| The service saves the visit but the reply is lost | 1 visit | 1 visit |
+| The client retries with the same key and body | **2 visits** | **1 visit** · original receipt |
+| The client changes the time window under that key | — | **409** · original visit preserved |
+
+[![Faultline booking workbench before a run](docs/screenshot.png)](https://davidpapp.dev/demos/faultline/index.html)
 
 ## What it shows
 
-- **Where the fault lands matters.** A request lost before the commit changes nothing. A response lost after the commit leaves the client with a timeout and the service with a booking.
-- **A naive retry duplicates the effect.** Retrying the same request creates a second visit, and the uniqueness assertion fails.
-- **An idempotent receiver absorbs the retry.** It stores the operation key and a fingerprint of the payload together with the result. The same key and body return the stored result. A changed body under that key returns 409.
-- **An unstable key defeats it.** If the client generates a new key per attempt, deduplication cannot work, and the model shows that too.
+Select **Before commit** to drop the request. The client still sees a timeout, but this time the first attempt saved nothing. Then try a fresh key on every attempt. Even a receiver that remembers previous results treats a new key as a new operation.
 
 Each booking attempt shows its operation key and payload fingerprint. Set the **Operation key** before sending. After the fixed replay, enter a **New time window** and select **Test a changed payload**. The receiver returns a 409 with the stored and incoming fingerprints and preserves the original receipt and visit. **Evidence JSON** downloads the events, receipts and assertions.
 
